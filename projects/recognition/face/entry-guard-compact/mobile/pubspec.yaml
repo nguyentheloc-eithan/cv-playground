@@ -1,0 +1,22 @@
+name: entry_guard_mobile
+description: "Entry Guard: entry/exit log and security alerts."
+publish_to: "none"
+version: 0.1.0
+
+environment:
+  sdk: ">=3.8.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  google_fonts: any
+  http: any
+  lucide_icons_flutter: any
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
