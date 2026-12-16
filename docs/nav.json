@@ -2,11 +2,19 @@
   "Playground": {
     "Home": "content/home.md",
     "Overview": "../README.md",
-    "Conventions": "CONVENTIONS.md"
+    "Conventions": "CONVENTIONS.md",
+    "Ownership": "OWNERSHIP.md",
+    "Services and ports": "SERVICES.md"
+  },
+  "Cores": {
+    "Overview": "../cores/README.md",
+    "Face recognition": "../cores/face-recognition/README.md",
+    "Object detection": "../cores/object-detection/README.md",
+    "Document analysis (planned)": "../cores/document-analysis/README.md"
   },
   "UAV defense": {
-    "README": "../projects/detection/uav-defense/README.md",
-    "Plan": "../projects/detection/uav-defense/plan.md",
+    "README": "../apps/uav-defense/README.md",
+    "Plan": "../apps/uav-defense/plan.md",
     "Platform design": "content/uav-defense/platform.md",
     "Video analysis": "content/uav-defense/video-analysis.md"
   },
@@ -19,12 +27,13 @@
     "Earlier MVP plan": "content/solavis/gate-camera-mvp.md",
     "Original Pi plan": "content/solavis/solar-gate-camera.md"
   },
-  "Entry guard": {
-    "README": "../projects/recognition/face/entry-guard-compact/README.md",
-    "Run Solavis": "../projects/recognition/face/entry-guard-compact/solavis/RUN.md",
-    "Security": "../projects/recognition/face/entry-guard-compact/docs/SECURITY.md",
-    "MVP": "../projects/recognition/face/entry-guard-compact/docs/MVP.md",
-    "Clients": "../projects/recognition/face/entry-guard-compact/docs/CLIENTS.md",
-    "Mobile": "../projects/recognition/face/entry-guard-compact/docs/MOBILE.md"
+  "Solavis app": {
+    "README": "../apps/solavis/README.md",
+    "Client apps": "../apps/solavis/clients/README.md",
+    "Run Solavis": "../apps/solavis/solavis/RUN.md",
+    "Security": "../apps/solavis/docs/SECURITY.md",
+    "MVP": "../apps/solavis/docs/MVP.md",
+    "Clients": "../apps/solavis/docs/CLIENTS.md",
+    "Mobile": "../apps/solavis/docs/MOBILE.md"
   }
 }

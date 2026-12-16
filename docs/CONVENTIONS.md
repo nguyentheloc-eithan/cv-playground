@@ -1,27 +1,27 @@
 # Conventions
 
 ## Where things go
-- `projects/<task>/<project>/`: task is the vision problem (detection, recognition, tracking,
-  segmentation, pose, ocr, ...). Add a task folder when the first project needs it.
-- A project must run on its own. It never imports from a sibling project.
-- Code needed by two or more projects moves to `shared/<package>/` (not before: avoid early abstraction).
+- `cores/<engine>/`: engines the system is built on (AI). One job each.
+- `apps/<app>/`: products. An app uses a core through its contract and never imports from another app.
+- A core runs as its own service on its own port; apps call it over HTTP ([SERVICES.md](SERVICES.md)).
+- A core never imports from an app or from another core.
+- Who owns what: [OWNERSHIP.md](OWNERSHIP.md).
 
-## Every project has
+## Every core and app has
 | Item | Rule |
 |---|---|
-| `README.md` | What it does, how to run in 3 commands, status |
+| `README.md` | What it does, how to run, status. A core also writes down its contract |
 | Environment | Own `.venv` (Python) or own CMake build; dependencies pinned in `requirements.txt` / `pyproject.toml` |
-| `config/` | Settings as files, no values hard-coded in code |
+| Configuration | Settings as files, no values hard-coded in code |
 | `tests/` | Runs without a camera or heavy models |
-| `docs/` | Design notes, results, decisions |
-| `.gitignore` | Project-specific ignores |
+| `.gitignore` | Its own ignores |
 
 ## Data, models and results
-- Big files (datasets, weights, videos) are git-ignored; document where to get them in the project README
+- Big files (datasets, weights, videos) are git-ignored; document where to get them in the core's README
   (`models/README.md`, `datasets/SOURCES.md`).
-- Record experiments in the project's `docs/` with: date, model, data, settings, metric, conclusion.
-- Name things `kebab-case`; Python packages `snake_case`.
+- Record experiments with: date, model, data, settings, metric, conclusion.
+- Name folders `kebab-case`; Python packages `snake_case`.
 
 ## Git
 - Commits are made by hand, one topic per commit.
-- Branch per project area when useful (`uav/...`, `face/...`).
+- Branch per area when useful (`uav/...`, `face/...`).

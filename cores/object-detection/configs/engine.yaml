@@ -1,0 +1,11 @@
+# Detection service. Run from cores/object-detection; apps reach it at http://<host>:<port>.
+service:
+  host: 127.0.0.1
+  port: 8300
+engine: yolo
+weights: models/exports/yolo26s_uav_v1.onnx
+imgsz: 1280
+conf_threshold: 0.25
+iou_threshold: 0.7
+device: cpu
+output_format: auto

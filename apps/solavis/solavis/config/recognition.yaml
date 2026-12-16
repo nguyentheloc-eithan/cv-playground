@@ -1,0 +1,9 @@
+face_ai_url: ${FACE_AI_URL:-http://127.0.0.1:8200}   # face recognition service (cores/face-recognition); models are set there
+thresholds:
+  accept: 0.363                  # at or above = known person
+  reject: 0.30                   # below = unknown; between = uncertain
+  watchlist_confirm: 0.45        # watch-list score needed to call it "likely" (still needs human review)
+min_face_px: 40
+registration:
+  max_photos: 10
+  require_consent_note: true

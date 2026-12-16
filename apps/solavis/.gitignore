@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+config/customers/*.yaml
+!config/customers/example.yaml
+venv/
+
+solavis/demo_faces/
+.env

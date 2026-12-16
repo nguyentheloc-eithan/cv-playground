@@ -1,0 +1,8 @@
+# Face recognition service. Apps reach it at http://<host>:<port> (see docs/SERVICES.md).
+service:
+  host: 127.0.0.1
+  port: 8200
+models:                                  # paths are relative to this core's folder
+  detector_file: models/yunet.onnx       # finds faces
+  recognizer_file: models/sface.onnx     # turns a face into numbers
+  detect_score_threshold: 0.8            # ignore detections the model is unsure about

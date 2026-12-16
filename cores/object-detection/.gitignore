@@ -1,0 +1,11 @@
+datasets/raw/*
+datasets/processed/*
+datasets/splits/*
+!datasets/**/.gitkeep
+models/checkpoints/*
+models/exports/*
+models/runs/
+!models/**/.gitkeep
+build/
+.venv/
+__pycache__/

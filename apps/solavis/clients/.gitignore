@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+dist/
+build/
+src-tauri/target/
+src-tauri/gen/
+*.keystore
+*.jks
+*.p12
+*.pfx
+.env*
+!.env.example

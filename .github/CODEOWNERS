@@ -1,0 +1,7 @@
+# Replace the user with a team per area once the repo belongs to an organization. See docs/OWNERSHIP.md
+*                                                             @nguyentheloc-eithan
+/apps/solavis/               @nguyentheloc-eithan
+/cores/face-recognition/       @nguyentheloc-eithan
+/apps/uav-defense/                              @nguyentheloc-eithan
+/cores/document-analysis/                             @nguyentheloc-eithan
+/cores/object-detection/                    @nguyentheloc-eithan

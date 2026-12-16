@@ -1,0 +1,12 @@
+# core engines; run pip from this app folder
+-e ../../cores/face-recognition
+numpy
+pyyaml
+opencv-python>=4.10
+fastapi
+uvicorn
+pytest
+httpx
+python-multipart
+sqlalchemy>=2.0
+pydantic>=2.6

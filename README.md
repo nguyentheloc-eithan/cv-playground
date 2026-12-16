@@ -5,23 +5,28 @@ Personal computer vision lab. One repo, many self-contained projects, grouped by
 ## Layout
 
 ```
-projects/<task>/<project>/   one folder per experiment or product, self-contained
-shared/                      code reused by 2+ projects (only add when a second project needs it)
-docs/                        notes and conventions for the whole playground
+cores/<engine>/    the system's engines (AI), each its own service: contract, code, training, models
+apps/<app>/        products, each with its own backend, calling the engines over HTTP
+docs/              documents for the whole repo, with one viewer
+infra/             infrastructure notes
 ```
 
-## Projects
+## Cores
 
-| Task             | Project                                                              | What                                                         | Stack           | Status            |
-| ---------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ | --------------- | ----------------- |
-| detection        | [uav-defense](projects/detection/uav-defense)                        | UAV detection, localization and tracking                     | C++, ONNX, YOLO | early development |
-| recognition/face | [entry-guard](projects/recognition/face/entry-guard)                 | Face register and authorize, ports-and-adapters architecture | Python, OpenCV  | MVP               |
-| recognition/face | [entry-guard-compact](projects/recognition/face/entry-guard-compact) | Same MVP, small codebase easy to read                        | Python, OpenCV  | MVP               |
+| Core | What | Status |
+| ---- | ---- | ------ |
+| [face-recognition](cores/face-recognition) | Face detection and matching | working |
+| [object-detection](cores/object-detection) | Object and drone detection engines | early development |
+| [document-analysis](cores/document-analysis) | Hardware document analysis | planned |
 
-## Adding a project
+## Apps
 
-Follow [docs/CONVENTIONS.md](docs/CONVENTIONS.md). Short version: copy nothing, create
-`projects/<task>/<name>/` with a README, its own environment, config and tests.
+| App | What | Stack | Status |
+| --- | ---- | ----- | ------ |
+| [solavis](apps/solavis) | Gate camera and face register: backend, web and mobile apps | Python, Flutter | MVP |
+| [uav-defense](apps/uav-defense) | UAV detection, localization and tracking | C++ | early development |
+
+Services and ports: [docs/SERVICES.md](docs/SERVICES.md). Who owns what: [docs/OWNERSHIP.md](docs/OWNERSHIP.md). How to add things: [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
 
 ## License
 

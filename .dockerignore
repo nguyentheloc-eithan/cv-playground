@@ -1,0 +1,18 @@
+# Images are built from the repo root. Send only what apps/solavis/Dockerfile copies.
+*
+!cores/face-recognition
+!apps/solavis
+apps/solavis/venv
+apps/solavis/data
+apps/solavis/deploy
+apps/solavis/project-info-porfolio*
+apps/solavis/clients/apps/mobile
+**/.env
+**/__pycache__
+**/*.egg-info
+**/.DS_Store
+apps/solavis/solavis/demo_faces
+apps/solavis/config/customers
+cores/face-recognition/models
+cores/face-recognition/.venv
+cores/face-recognition/tests
