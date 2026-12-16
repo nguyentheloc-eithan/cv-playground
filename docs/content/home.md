@@ -1,4 +1,4 @@
-# CV Playground docs
+# Computer Vision Playground docs
 
 All project documents in one place. Pick a page from the menu.
 
