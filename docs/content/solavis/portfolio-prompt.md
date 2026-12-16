@@ -88,15 +88,15 @@ Stack: C++ firmware (ESP32-S3), Python and FastAPI, Postgres with pgvector, S3-c
 
 | Item | Where |
 |---|---|
-| Software requirements specification | `docs/solavis/solavis-srs.html` |
-| Hardware engineering specification | `docs/solavis/solavis-hardware.html` |
-| Software and firmware design | `docs/solavis/solavis-software.html` |
-| Implementation plan (business and programme) | `docs/solavis/solavis-implementation-plan.html` |
-| Product website draft | `docs/solavis/solavis-website.html` |
+| Software requirements specification | `docs/content/solavis/solavis-srs.md` |
+| Hardware engineering specification | `docs/content/solavis/solavis-hardware.md` |
+| Software and firmware design | `docs/content/solavis/solavis-software.md` |
+| Implementation plan (business and programme) | `docs/content/solavis/solavis-implementation-plan.md` |
+| Product website draft | `docs/content/solavis/solavis-website.md` |
 | 3D enclosure files (STL) and generator script | `hardware/enclosure/` |
 | Original face recognition project | repository root |
 
-Open `docs/solavis/index.html` with a local server to see all pages. Take screenshots from these pages for the portfolio: the architecture diagram, the tamper state diagram, the enclosure front drawing, and the data model. Do not use images that show internal costs.
+Open `docs/index.html` with a local server to see all pages. Take screenshots from these pages for the portfolio: the architecture diagram, the tamper state diagram, the enclosure front drawing, and the data model. Do not use images that show internal costs.
 
 ## What the project shows (skills)
 

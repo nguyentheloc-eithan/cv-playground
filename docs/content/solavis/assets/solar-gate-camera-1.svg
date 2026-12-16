@@ -1,0 +1,16 @@
+<svg viewBox="0 0 420 230" width="100%" style="max-width:520px;display:block;margin:0 auto" role="img" aria-label="Side view of the enclosure: 150 mm deep, 120 mm high at the wall, 80 mm at the front, panel tilted 15 degrees" xmlns="http://www.w3.org/2000/svg">
+      <rect x="30" y="10" width="8" height="185" fill="#d9e0e6"></rect>
+      <text x="34" y="210" font-size="11" fill="#586979" text-anchor="middle">wall</text>
+      <polygon points="38,195 273,195 273,91 38,39" fill="#ffffff" stroke="#13202c" stroke-width="2"></polygon>
+      <line x1="38" y1="39" x2="273" y2="91" stroke="#e89b0c" stroke-width="7" stroke-linecap="round"></line>
+      <text x="125" y="46" font-size="12" fill="#8a5600" transform="rotate(12.5 125 46)">solar panel 15°</text>
+      <rect x="72" y="170" width="108" height="18" rx="3" fill="#e8edf1" stroke="#586979"></rect>
+      <text x="126" y="183" font-size="10" fill="#13202c" text-anchor="middle">2 × 18650</text>
+      <rect x="250" y="112" width="10" height="60" fill="#e8edf1" stroke="#586979"></rect>
+      <text x="232" y="145" font-size="10" fill="#13202c" text-anchor="end">board</text>
+      <rect x="273" y="122" width="22" height="16" fill="#13202c"></rect>
+      <text x="300" y="134" font-size="11" fill="#13202c">camera + hood</text>
+      <text x="282" y="215" font-size="11" fill="#586979" text-anchor="end">150 deep</text>
+      <text x="282" y="70" font-size="11" fill="#586979">80 at front</text>
+      <text x="6" y="120" font-size="11" fill="#586979" transform="rotate(-90 12 120)">120 at wall</text>
+    </svg>

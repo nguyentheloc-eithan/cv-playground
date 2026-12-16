@@ -22,3 +22,11 @@ Follow [docs/CONVENTIONS.md](docs/CONVENTIONS.md). Short version: copy nothing, 
 
 ## License
 AGPL-3.0, see [LICENSE](LICENSE) (some projects depend on AGPL components such as Ultralytics).
+
+## Docs
+All documents are markdown, shown by one viewer in `docs/`. From the repo root:
+
+```
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+Then open <http://127.0.0.1:8000/docs/>.

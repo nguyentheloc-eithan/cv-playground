@@ -1,0 +1,17 @@
+:root { --bg: #f4f6f8; --card: #fff; --ink: #13202c; --muted: #586979; --line: #d9e0e6; --brand: #0b3c5d; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0e151c; --card: #16202a; --ink: #e6edf3; --muted: #97a7b5; --line: #293643; --brand: #7cc0ea; }
+}
+body { margin: 0; display: flex; background: var(--bg); color: var(--ink); font: 15px/1.65 system-ui, sans-serif; }
+nav { width: 240px; flex: none; height: 100vh; position: sticky; top: 0; overflow: auto; padding: 16px; box-sizing: border-box; border-right: 1px solid var(--line); }
+nav h4 { margin: 16px 0 4px; color: var(--muted); text-transform: uppercase; font-size: 11px; }
+nav a { display: block; padding: 3px 8px; border-radius: 6px; text-decoration: none; }
+nav a.on { background: var(--card); font-weight: 600; }
+main { flex: 1; min-width: 0; max-width: 900px; margin: 0 auto; padding: 32px 24px 72px; }
+a { color: var(--brand); }
+table { display: block; overflow-x: auto; border-collapse: collapse; }
+th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+pre { background: var(--card); padding: 12px; overflow-x: auto; border-radius: 8px; }
+img { max-width: 100%; background: #fff; border-radius: 8px; }
+.mermaid { overflow-x: auto; }
+@media (max-width: 700px) { body { display: block; } nav { width: auto; height: auto; position: static; } }

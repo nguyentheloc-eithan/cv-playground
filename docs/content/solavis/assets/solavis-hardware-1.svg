@@ -1,0 +1,19 @@
+<svg viewBox="0 0 560 270" width="100%" role="img" aria-label="Front view of the cover with the camera, motion sensor and light openings and their positions" xmlns="http://www.w3.org/2000/svg">
+        <rect x="30" y="20" width="500" height="220" fill="#ffffff" stroke="#13202c" stroke-width="2"></rect>
+        <g fill="none" stroke="#0b3c5d" stroke-width="2">
+          <circle cx="280" cy="132" r="32"></circle><circle cx="280" cy="132" r="41" stroke-dasharray="4 3"></circle><circle cx="280" cy="132" r="56" stroke-dasharray="2 4"></circle>
+          <circle cx="120" cy="132" r="24"></circle><circle cx="440" cy="132" r="16.4"></circle>
+        </g>
+        <g fill="#586979"><circle cx="180" cy="76" r="4"></circle><circle cx="380" cy="76" r="4"></circle><circle cx="180" cy="188" r="4"></circle><circle cx="380" cy="188" r="4"></circle></g>
+        <g font-size="12" fill="#13202c" text-anchor="middle">
+          <text x="280" y="128">camera</text><text x="280" y="144">Ø16</text>
+          <text x="120" y="128">PIR</text><text x="120" y="144">Ø12</text>
+          <text x="440" y="128">light</text><text x="440" y="144">Ø8.2</text>
+        </g>
+        <g font-size="11" fill="#586979" text-anchor="middle">
+          <text x="280" y="12">125 mm</text>
+          <text x="280" y="258">board posts 50 × 28 (placeholder)</text>
+          <text x="14" y="130" transform="rotate(-90 14 130)">55 mm</text>
+        </g>
+        <line x1="30" y1="20" x2="530" y2="20" stroke="#586979"></line>
+      </svg>

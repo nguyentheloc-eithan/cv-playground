@@ -1,0 +1,26 @@
+<svg viewBox="0 0 460 360" role="img" aria-label="Drawing of the Solavis camera: a compact box with a solar panel on top and a camera lens on the front" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="230" cy="326" rx="170" ry="14" fill="#13202c" opacity=".08"></ellipse>
+      
+      <polygon points="110,150 350,150 350,300 110,300" fill="#ffffff" stroke="#0b3c5d" stroke-width="3" stroke-linejoin="round"></polygon>
+      
+      <polygon points="96,150 364,150 392,92 124,92" fill="#0b3c5d" stroke="#0b3c5d" stroke-width="3" stroke-linejoin="round"></polygon>
+      <g stroke="#586979" stroke-opacity=".5" stroke-width="1.5">
+        <line x1="163" y1="150" x2="189" y2="92"></line><line x1="230" y1="150" x2="256" y2="92"></line><line x1="297" y1="150" x2="323" y2="92"></line>
+        <line x1="110" y1="121" x2="378" y2="121"></line>
+      </g>
+      
+      <circle cx="230" cy="222" r="44" fill="#f4f6f8" stroke="#0b3c5d" stroke-width="3"></circle>
+      <circle cx="230" cy="222" r="30" fill="#0b3c5d"></circle>
+      <circle cx="230" cy="222" r="15" fill="#13202c"></circle>
+      <circle cx="238" cy="214" r="5" fill="#586979"></circle>
+      
+      <circle cx="150" cy="222" r="14" fill="#586979" stroke="#586979" stroke-width="3"></circle>
+      <circle cx="310" cy="222" r="9" fill="#586979"></circle>
+      
+      <g stroke="#586979" stroke-width="5" stroke-linecap="round">
+        <line x1="60" y1="40" x2="82" y2="62"></line><line x1="40" y1="95" x2="68" y2="100"></line><line x1="105" y1="14" x2="112" y2="42"></line>
+      </g>
+      <circle cx="44" cy="44" r="0" fill="none"></circle>
+      
+      <rect x="196" y="300" width="68" height="14" rx="3" fill="#d9e0e6"></rect>
+    </svg>
