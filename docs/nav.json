@@ -17,8 +17,7 @@
     "Implementation plan": "content/solavis/solavis-implementation-plan.md",
     "Website draft": "content/solavis/solavis-website.md",
     "Earlier MVP plan": "content/solavis/gate-camera-mvp.md",
-    "Original Pi plan": "content/solavis/solar-gate-camera.md",
-    "Portfolio prompt": "content/solavis/portfolio-prompt.md"
+    "Original Pi plan": "content/solavis/solar-gate-camera.md"
   },
   "Entry guard": {
     "README": "../projects/recognition/face/entry-guard-compact/README.md",
