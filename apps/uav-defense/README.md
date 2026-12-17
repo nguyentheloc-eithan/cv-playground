@@ -591,8 +591,8 @@ All engines are compared with the same dataset split, input resolution policy, h
 
 ## Application
 
-- FastAPI + WebSocket (backend)
-- Web frontend (e.g., React or plain HTML/JS)
+- C++ web backend (cpp-httplib), plain HTML/JS/CSS frontend (`web/`)
+- Later: WebSocket for live tracks
 
 ## Optional
 
@@ -609,16 +609,47 @@ A CUDA GPU is recommended for training. Inference can run on CPU for development
 
 # Quick Start
 
-Needs CMake and OpenCV. The app has no backend yet.
+Copy-and-paste commands for setup, start, stop and troubleshooting: **[RUN.md](RUN.md)**.
+
+Needs CMake and OpenCV. Detection runs in the detection service; this app never loads a model.
 
 ```bash
-# 1. start the detection service (see ../../cores/object-detection/README.md)
-# 2. build and run the app
+# 1. start the detection service (first time: get the model, see ../../cores/object-detection/README.md)
+(cd ../../cores/object-detection && ./build/release/uavsd_detection_service --device coreml)   # port 8300
+
+# 2. build, test and start the web console
 cmake --preset release
 cmake --build --preset release -j
 ctest --test-dir build/release
-./build/release/apps/video/uavsd_video --source <video> --show --detector http://127.0.0.1:8300
+./build/release/apps/web/uavsd_web          # open http://127.0.0.1:8310
 ```
+
+The web console takes an image or a video by drag and drop or **Open file**:
+
+- **Image:** the boxes and the detection list show at once.
+- **Video:** it uploads to the backend, which analyses every frame (or every 2nd, 5th or 10th) in the background.
+  You can play the video while the analysis runs, and the boxes follow playback.
+- **Drone timeline:** marks the moments with a drone. **Previous drone** and **Next drone** jump between them.
+- **Threat banner:** shows while a drone is in view. Birds, airplanes and helicopters get their own colors.
+- **Minimum confidence:** defaults to 40%, the model's recommended point. **Save frame** exports the current frame
+  with its boxes.
+
+Browsers play MP4 with H.264. Convert other formats first:
+`ffmpeg -i in.avi -c:v libx264 -pix_fmt yuv420p out.mp4`.
+
+| Web backend call | What |
+|---|---|
+| `GET /api/health` | app status and the detection service's model |
+| `POST /api/detect` | image as the body; detections as in the detection service |
+| `POST /api/videos?stride=N&name=F` | video as the body; starts the analysis and returns its id |
+| `GET /api/videos/{id}?since=K` | status, progress and the analysed frames from result K on |
+| `DELETE /api/videos/{id}` | stops the analysis and forgets it |
+
+The backend listens on 127.0.0.1 only and keeps no files: each video is deleted once it is analysed. Options are
+`--detector <url>`, `--port`, `--host`, `--web <dir>` and `--max-upload-mb` (default 2048).
+
+Command line, without the UI:
+`./build/release/apps/video/uavsd_video --source <video> --show --detector http://127.0.0.1:8300`
 
 ---
 
@@ -627,10 +658,12 @@ ctest --test-dir build/release
 This is what exists today. Sections above describe the wider design.
 
 ```text
-cores/object-detection/   # detection service on port 8300: engines, training, datasets, models
+cores/object-detection/   # detection service on port 8300: engines, training, evaluation, datasets, models
 apps/uav-defense/
+├── apps/web/         # web backend (port 8310): serves web/ and runs video analysis jobs
 ├── apps/video/       # command line application
-├── include/, src/    # application code: video input, drawing, tracking types, bearing
+├── web/              # operator UI: index.html, app.css, app.js (no build step)
+├── include/, src/    # application code: video input, video jobs, drawing, tracking types, bearing
 └── tests/            # application tests
 ```
 
@@ -731,7 +764,8 @@ AGPL-3.0 was chosen because the primary detection engine, **Ultralytics YOLO**, 
 | Ultralytics YOLO   | AGPL-3.0 (Enterprise license available)             |
 | RT-DETR (official) | Apache-2.0                                          |
 | YOLOX              | Apache-2.0                                          |
-| Datasets           | Individual terms, recorded in `detection/datasets/SOURCES.md` |
+| Pretrained drone model (illimax/yolo26s-drone) | AGPL-3.0; its training data keeps its own terms |
+| Datasets           | Individual terms, recorded in `cores/object-detection/datasets/SOURCES.md` |
 
 Apache-2.0 components are compatible with inclusion in this AGPL-3.0 project.
 

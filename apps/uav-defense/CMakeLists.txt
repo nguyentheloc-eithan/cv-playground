@@ -19,14 +19,17 @@ add_library(uavsd_app
   src/inference/annotator.cpp
   src/inference/frame_source.cpp
   src/localization/bearing.cpp
+  src/web/video_jobs.cpp
 )
 add_library(uavsd::app ALIAS uavsd_app)
 target_include_directories(uavsd_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include ${OpenCV_INCLUDE_DIRS})
-target_link_libraries(uavsd_app PUBLIC uavsd::core ${OpenCV_LIBS})
+find_package(Threads REQUIRED)
+target_link_libraries(uavsd_app PUBLIC uavsd::core ${OpenCV_LIBS} Threads::Threads)
 uavsd_set_warnings(uavsd_app)
 
 if(UAVSD_BUILD_APPS)
   add_subdirectory(apps/video)
+  add_subdirectory(apps/web)
 endif()
 
 if(UAVSD_BUILD_TESTS)

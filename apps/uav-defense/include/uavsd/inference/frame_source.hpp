@@ -22,6 +22,7 @@ public:
 
     [[nodiscard]] bool isLive() const { return live_; }
     [[nodiscard]] double fps() const;
+    [[nodiscard]] std::int64_t frameCount() const;  // 0 when unknown (live sources)
     [[nodiscard]] cv::Size frameSize() const;
 
 private:

@@ -3,7 +3,8 @@ service:
   host: 127.0.0.1
   port: 8300
 engine: yolo
-weights: models/exports/yolo26s_uav_v1.onnx
+# Pretrained drone detector (configs/pretrained.yaml). Switch to models/exports/yolo26s_uav_v1.onnx when our own model passes.
+weights: models/exports/yolo26s-drone-1280.onnx
 imgsz: 1280
 conf_threshold: 0.25
 iou_threshold: 0.7

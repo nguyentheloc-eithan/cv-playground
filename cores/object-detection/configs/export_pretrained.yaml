@@ -1,0 +1,8 @@
+# Export the pretrained drone detector (configs/pretrained.yaml) for the C++ service.
+weights: models/checkpoints/yolo26s-drone-1280.pt
+imgsz: 1280
+opset: 17
+half: false
+simplify: true
+output_dir: models/exports
+output_name: yolo26s-drone-1280.onnx

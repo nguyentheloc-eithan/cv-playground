@@ -1,1 +1,3 @@
 run_id,date,engine,model,weights,dataset_version,imgsz,epochs,seed,git_commit,precision,recall,map50,map50_95,recall_tiny,recall_small,fp_per_neg_image,latency_ms,gpu,notes
+2026-12-16-pretrained-a,2026-12-16,yolo,illimax/yolo26s-drone@f530975,models/exports/yolo26s-drone-1280.onnx,eval:antiuav_rgbt_test (514 frames),1280,,,30e48db+changes,0.956,0.704,0.793,,,,,41,Apple M5 CoreML,C++ service; drone class; P/R at conf 0.40; AP50 at conf 0.01
+2026-12-16-pretrained-b,2026-12-16,yolo,illimax/yolo26s-drone@f530975,models/exports/yolo26s-drone-1280.onnx,eval:panouav_anchors (119 frames),1280,,,30e48db+changes,0.793,0.193,0.282,,,,,46,Apple M5 CoreML,C++ service; drone class; P/R at conf 0.40; AP50 at conf 0.01; median drone 36 px

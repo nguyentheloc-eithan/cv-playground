@@ -60,6 +60,10 @@ void YoloOnnxEngine::load(const std::filesystem::path& modelPath) {
         OrtCUDAProviderOptions cuda{};
         cuda.device_id = parseCudaDeviceId(config_.device);
         options.AppendExecutionProvider_CUDA(cuda);
+    } else if (config_.device == "coreml") {  // Apple GPU / Neural Engine; unsupported layers fall back to CPU
+        options.AppendExecutionProvider("CoreML", {{"ModelFormat", "MLProgram"}, {"MLComputeUnits", "ALL"}});
+    } else if (config_.device != "cpu") {
+        throw std::runtime_error("unknown device '" + config_.device + "' (use cpu, cuda[:N] or coreml)");
     }
 
     impl_->session.emplace(impl_->env, modelPath.c_str(), options);

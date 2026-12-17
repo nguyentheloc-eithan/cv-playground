@@ -16,7 +16,7 @@ infra/             infrastructure notes
 | Core | What | Status |
 | ---- | ---- | ------ |
 | [face-recognition](cores/face-recognition) | Face detection and matching | working |
-| [object-detection](cores/object-detection) | Object and drone detection engines | early development |
+| [object-detection](cores/object-detection) | Drone detection service (pretrained YOLO26s drone model) | working, own model in training |
 | [document-analysis](cores/document-analysis) | Hardware document analysis | planned |
 
 ## Apps
@@ -24,7 +24,7 @@ infra/             infrastructure notes
 | App | What | Stack | Status |
 | --- | ---- | ----- | ------ |
 | [solavis](apps/solavis) | Gate camera and face register: backend, web and mobile apps | Python, Flutter | MVP |
-| [uav-defense](apps/uav-defense) | UAV detection, localization and tracking | C++ | early development |
+| [uav-defense](apps/uav-defense) | UAV detection console (image and video upload), later localization and tracking | C++, HTML/JS | early development |
 
 Services and ports: [docs/SERVICES.md](docs/SERVICES.md). Who owns what: [docs/OWNERSHIP.md](docs/OWNERSHIP.md). How to add things: [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
 

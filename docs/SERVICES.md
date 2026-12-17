@@ -6,19 +6,19 @@ HTTP API, at an address set in the app's config.
 | Service | Folder | Port | Start | Used by |
 |---|---|---|---|---|
 | Face recognition | `cores/face-recognition` | 8200 | `.venv/bin/python -m face_ai.service` | Solavis backend, Entry Guard MVP |
-| Object detection | `cores/object-detection` | 8300 | `./build/release/uavsd_detection_service` | UAV defense app |
+| Object detection | `cores/object-detection` | 8300 | `./build/release/uavsd_detection_service --device coreml` | UAV defense web and video apps |
 | Document analysis | `cores/document-analysis` | 8400 (reserved) | planned | |
 | Solavis backend | `apps/solavis` | 8100 | `venv/bin/python -m solavis.manage run` | web and mobile apps |
 | Solavis camera simulator | `apps/solavis` | 8101 | `venv/bin/python -m solavis.sim --package demo` | demo only |
 | Entry Guard MVP | `apps/solavis` | 8000 | `venv/bin/python main.py --customer example` | |
-| UAV defense backend | `apps/uav-defense` | | not built | |
+| UAV defense web (UI and backend) | `apps/uav-defense` | 8310 | `./build/release/apps/web/uavsd_web` | browser |
 
 ## Where each address is set
 | App | Setting | Override |
 |---|---|---|
 | Solavis backend | `face_ai_url` in `solavis/config/recognition.yaml` | `FACE_AI_URL` |
 | Entry Guard MVP | `face_ai_url` in `config/default.yaml` | `FACE_AI_URL` |
-| UAV defense video app | `--detector` | `UAVSD_DETECTION_URL` |
+| UAV defense web and video apps | `--detector` | `UAVSD_DETECTION_URL` |
 
 A core's own port is in its config: `cores/face-recognition/config/service.yaml`, `cores/object-detection/configs/engine.yaml`.
 

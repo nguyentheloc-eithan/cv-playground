@@ -10,10 +10,12 @@
     "Overview": "../cores/README.md",
     "Face recognition": "../cores/face-recognition/README.md",
     "Object detection": "../cores/object-detection/README.md",
+    "Object detection: model choice": "../cores/object-detection/models/benchmarks/README.md",
     "Document analysis (planned)": "../cores/document-analysis/README.md"
   },
   "UAV defense": {
     "README": "../apps/uav-defense/README.md",
+    "Run UAV defense": "../apps/uav-defense/RUN.md",
     "Plan": "../apps/uav-defense/plan.md",
     "Platform design": "content/uav-defense/platform.md",
     "Video analysis": "content/uav-defense/video-analysis.md"

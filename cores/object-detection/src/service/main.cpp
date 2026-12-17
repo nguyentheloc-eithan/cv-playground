@@ -1,5 +1,5 @@
 // Detection service: the engine behind HTTP, on its own port.
-//   uavsd_detection_service [--config configs/engine.yaml] [--host H] [--port P]
+//   uavsd_detection_service [--config configs/engine.yaml] [--host H] [--port P] [--device cpu|coreml|cuda:N]
 // Run it from cores/object-detection so the relative model path in the config resolves.
 #include <httplib.h>
 #include <yaml-cpp/yaml.h>
@@ -20,6 +20,7 @@
 int main(int argc, char** argv) {
     std::filesystem::path config = "configs/engine.yaml";
     std::string host;
+    std::string device;
     int port = 0;
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
@@ -30,14 +31,20 @@ int main(int argc, char** argv) {
             host = argv[++i];
         } else if (arg == "--port" && hasValue) {
             port = std::atoi(argv[++i]);
+        } else if (arg == "--device" && hasValue) {
+            device = argv[++i];
         } else {
-            std::cerr << "Usage: " << argv[0] << " [--config <yaml>] [--host <address>] [--port <port>]\n";
+            std::cerr << "Usage: " << argv[0]
+                      << " [--config <yaml>] [--host <address>] [--port <port>] [--device cpu|coreml|cuda:N]\n";
             return EXIT_FAILURE;
         }
     }
 
     try {
-        const uavsd::EngineConfig engineConfig = uavsd::loadEngineConfig(config);
+        uavsd::EngineConfig engineConfig = uavsd::loadEngineConfig(config);
+        if (!device.empty()) {
+            engineConfig.device = device;
+        }
         const YAML::Node root = YAML::LoadFile(config.string());
         if (const auto service = root["service"]) {
             if (host.empty() && service["host"]) {
@@ -64,7 +71,7 @@ int main(int argc, char** argv) {
                                     {std::string(engine->name()), engineConfig.weights.filename().string(),
                                      UAVSD_VERSION});
         std::cout << "Detection service " << UAVSD_VERSION << ": http://" << host << ':' << port << " model "
-                  << engineConfig.weights.filename().string() << std::endl;
+                  << engineConfig.weights.filename().string() << " on " << engineConfig.device << std::endl;
         if (!server.listen(host, port)) {
             throw std::runtime_error("cannot listen on " + host + ":" + std::to_string(port));
         }

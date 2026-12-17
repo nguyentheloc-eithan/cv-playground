@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UAV defense · Detection console</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23479EF5%27 stroke-width=%272%27 stroke-linecap=%27round%27%3E%3Cpath d=%27M9 9h6v6H9zM9 9 5.5 5.5M15 9l3.5-3.5M9 15l-3.5 3.5M15 15l3.5 3.5%27/%3E%3Ccircle cx=%274.5%27 cy=%274.5%27 r=%272.5%27/%3E%3Ccircle cx=%2719.5%27 cy=%274.5%27 r=%272.5%27/%3E%3Ccircle cx=%274.5%27 cy=%2719.5%27 r=%272.5%27/%3E%3Ccircle cx=%2719.5%27 cy=%2719.5%27 r=%272.5%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app.css">
+  <script>try { const t = localStorage.getItem("uavsd.theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+  <header class="appbar">
+    <div class="brand">
+      <svg class="icon icon-24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h6v6H9zM9 9 5.5 5.5M15 9l3.5-3.5M9 15l-3.5 3.5M15 15l3.5 3.5"/><circle cx="4.5" cy="4.5" r="2.5"/><circle cx="19.5" cy="4.5" r="2.5"/><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/></svg>
+      <span class="brand-title">UAV defense</span>
+      <span class="brand-sub">Detection console</span>
+    </div>
+    <div class="appbar-end">
+      <span id="detector-chip" class="chip" role="status" aria-live="polite">
+        <span class="chip-dot" aria-hidden="true"></span><span id="detector-text">Checking detector…</span>
+      </span>
+      <button id="theme-btn" class="btn btn-subtle btn-icon" type="button" aria-label="Switch to light theme" title="Switch to light theme">
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a7 7 0 1 0 7 7 5.5 5.5 0 0 1-7-7Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="viewer" aria-label="Viewer">
+      <div class="commandbar" role="toolbar" aria-label="Viewer actions">
+        <button id="open-btn" class="btn btn-primary" type="button" title="Open an image or video (O)">
+          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5v9a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1H10L8.5 4.5h-5a1 1 0 0 0-1 1Z"/></svg>
+          Open file
+        </button>
+        <input id="file-input" type="file" accept="image/*,video/*" hidden>
+        <label class="field-inline" for="stride">
+          <span>Analyse</span>
+          <select id="stride" class="select">
+            <option value="1">every frame</option>
+            <option value="2">every 2nd frame</option>
+            <option value="5">every 5th frame</option>
+            <option value="10">every 10th frame</option>
+          </select>
+        </label>
+        <span class="spacer"></span>
+        <button id="stop-btn" class="btn" type="button" hidden>
+          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1"/></svg>
+          Stop analysis
+        </button>
+        <button id="save-btn" class="btn" type="button" disabled title="Save the current frame with its boxes as PNG">
+          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12"/></svg>
+          Save frame
+        </button>
+        <button id="clear-btn" class="btn btn-subtle" type="button" disabled>
+          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+          Clear
+        </button>
+      </div>
+
+      <div id="threat" class="threat" role="status" aria-live="polite" hidden>
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 18 17H2L10 2.5ZM10 8v4M10 14.5v.5"/></svg>
+        <span id="threat-text"></span>
+      </div>
+
+      <div id="stage" class="stage">
+        <div id="empty" class="empty">
+          <svg class="icon icon-48" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
+          <p class="empty-title">Drop an image or video here</p>
+          <p class="empty-hint">JPEG, PNG or MP4 (H.264). Files go only to the app backend and the detection service on this machine.</p>
+          <button id="empty-open-btn" class="btn btn-primary" type="button">Open file</button>
+        </div>
+        <img id="image" alt="" hidden>
+        <video id="video" controls playsinline muted preload="auto" hidden></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <div id="busy" class="busy" role="status" aria-live="polite" hidden>
+          <span class="spinner" aria-hidden="true"></span><span id="busy-text">Detecting…</span>
+        </div>
+        <div id="stage-error" class="stage-error" role="alert" hidden>
+          <svg class="icon icon-24" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 6v5M10 13.5v.5"/></svg>
+          <div>
+            <p id="stage-error-text" class="stage-error-title"></p>
+            <p class="stage-error-hint">Check that the detection service is running, then try again.</p>
+          </div>
+          <button id="retry-btn" class="btn" type="button">Try again</button>
+        </div>
+        <div id="dragmask" class="dragmask" hidden>Drop to open</div>
+      </div>
+
+      <div id="timeline-wrap" class="timeline" hidden>
+        <div class="timeline-head">
+          <span class="label-strong">Drone timeline</span>
+          <span class="timeline-legend">
+            <span class="legend-item"><span class="legend-swatch swatch-drone"></span>Drone</span>
+            <span class="legend-item"><span class="legend-swatch swatch-analysed"></span>Analysed, none</span>
+            <span class="legend-item"><span class="legend-swatch swatch-pending"></span>Not analysed yet</span>
+          </span>
+          <span class="spacer"></span>
+          <button id="prev-drone-btn" class="btn btn-small" type="button" title="Previous frame with a drone ([)">Previous drone</button>
+          <button id="next-drone-btn" class="btn btn-small" type="button" title="Next frame with a drone (])">Next drone</button>
+        </div>
+        <canvas id="timeline" tabindex="0" aria-label="Drone timeline. Click to jump to a moment in the video."></canvas>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="Details">
+      <section class="card" aria-labelledby="source-h">
+        <h2 id="source-h" class="card-title">Source</h2>
+        <dl id="source-info" class="props"><div><dt>File</dt><dd>None</dd></div></dl>
+      </section>
+
+      <section class="card" aria-labelledby="analysis-h">
+        <h2 id="analysis-h" class="card-title">Analysis</h2>
+        <p id="analysis-status" class="status-line">Open a file to start.</p>
+        <div id="progress" class="progress" role="progressbar" aria-label="Analysis progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div id="progress-bar" class="progress-bar"></div></div>
+        <dl id="analysis-info" class="props"></dl>
+      </section>
+
+      <section class="card" aria-labelledby="filter-h">
+        <h2 id="filter-h" class="card-title">Filter</h2>
+        <label class="field" for="min-conf">
+          <span class="field-label">Minimum confidence <output id="min-conf-value" for="min-conf" class="num">40%</output></span>
+          <input id="min-conf" type="range" min="0.25" max="0.95" step="0.05" value="0.4" aria-describedby="min-conf-hint">
+        </label>
+        <p id="min-conf-hint" class="caption">40% is the model's recommended point. Lower finds more drones and more false alarms.</p>
+        <fieldset class="classes">
+          <legend class="field-label">Show classes</legend>
+          <div id="class-toggles" class="class-toggles"></div>
+        </fieldset>
+      </section>
+
+      <section class="card card-grow" aria-labelledby="det-h">
+        <h2 id="det-h" class="card-title">Detections <span id="det-count" class="badge">0</span></h2>
+        <p id="det-caption" class="caption">Nothing open.</p>
+        <ul id="det-list" class="det-list"></ul>
+      </section>
+
+      <dl class="shortcuts caption" aria-label="Keyboard shortcuts">
+        <div><dt><kbd>O</kbd></dt><dd>Open a file</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>Play or pause</dd></div>
+        <div><dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Previous or next frame</dd></div>
+        <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous or next drone</dd></div>
+      </dl>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

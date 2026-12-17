@@ -1,0 +1,10 @@
+# Pretrained drone detector, used until our own model (yolo26s_uav_v1) passes the release checklist.
+# training/fetch_pretrained.py downloads it into models/checkpoints/ and checks the hash.
+# Why this one: models/benchmarks/README.md
+name: yolo26s-drone-1280
+repo: illimax/yolo26s-drone          # https://huggingface.co/illimax/yolo26s-drone
+revision: f5309759bd1248b5889013aa0509390ecf17a8db
+file: yolo26s-drone-1280.pt
+sha256: e0ad998ccdfef05234dd39c71bc4b26722ca5a5881383333f0c665ac3f747e56
+license: AGPL-3.0                    # training data keeps its own terms, see the model card
+classes: {0: drone, 1: bird, 2: airplane, 3: helicopter}

@@ -48,6 +48,11 @@ bool FrameSource::read(Frame& frame) {
 
 double FrameSource::fps() const { return capture_.get(cv::CAP_PROP_FPS); }
 
+std::int64_t FrameSource::frameCount() const {
+    const double count = capture_.get(cv::CAP_PROP_FRAME_COUNT);
+    return live_ || count < 0.0 ? 0 : static_cast<std::int64_t>(count);
+}
+
 cv::Size FrameSource::frameSize() const {
     return {static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_WIDTH)),
             static_cast<int>(capture_.get(cv::CAP_PROP_FRAME_HEIGHT))};
