@@ -1,0 +1,9 @@
+// Settings shared by the app and its tests.
+// Your own signing values go in Signing.local.xcconfig (copy Signing.example.xcconfig). That file stays out of Git.
+
+BUNDLE_ID_PREFIX = com.example
+DEVELOPMENT_TEAM =
+
+#include? "Signing.local.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_PREFIX).uavdefense.mobile

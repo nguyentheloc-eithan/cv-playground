@@ -1,0 +1,16 @@
+# Core ML exports for the iPhone app (apps/uav-defense/clients/ios).
+# training/export_coreml.py reads this. Outputs go to models/exports/ (not in Git).
+# YOLO26 has no NMS step, so nms stays false, as in Ultralytics' own iOS models.
+# quantize: 8 = INT8 weights for the Neural Engine; 16 = FP16 if INT8 loses accuracy.
+models:
+  - name: drone
+    weights: models/checkpoints/yolo26s-drone-1280.pt
+    imgsz: 960            # 640 is faster, 1280 finds smaller drones; pick by the phone benchmark
+    quantize: 8
+    output_name: Drone.mlpackage
+  - name: everyday
+    weights: models/checkpoints/yolo26n.pt
+    imgsz: 640
+    quantize: 8
+    output_name: Everyday.mlpackage
+output_dir: models/exports/coreml

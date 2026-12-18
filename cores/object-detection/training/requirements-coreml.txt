@@ -1,0 +1,4 @@
+# Extra packages for training/export_coreml.py (Core ML export for the iPhone app). Install on top of requirements.txt.
+# coremltools 9.0 fails on NumPy 2 ("only 0-dimensional arrays..."); 9.1.dev1 has the fix and a Python 3.14 wheel.
+coremltools>=9.1.dev1
+scikit-learn>=1.5    # INT8 (k-means) weight quantization

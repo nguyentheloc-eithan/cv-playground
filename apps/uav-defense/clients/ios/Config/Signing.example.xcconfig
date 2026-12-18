@@ -1,0 +1,5 @@
+// Copy to Signing.local.xcconfig and fill in. See DEPLOY.md, step 3.
+// Bundle IDs are global across all Apple accounts, so the prefix must be yours (reverse domain or your name).
+
+BUNDLE_ID_PREFIX = com.theloc
+DEVELOPMENT_TEAM = CJA9GZ2G5M

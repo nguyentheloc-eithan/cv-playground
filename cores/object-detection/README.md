@@ -2,6 +2,8 @@
 
 Owner: drone AI team (see `docs/OWNERSHIP.md` at the repo root). One job: image in, detections out.
 It runs as **its own service on port 8300** (`configs/engine.yaml`). Apps send frames over HTTP and never load the model.
+The one exception is the iPhone app (`apps/uav-defense/clients/ios`), which runs a Core ML export of the same model on
+the phone; this folder builds that export (see [Core ML export](#core-ml-export-for-the-iphone-app)).
 It never includes anything from `apps/`.
 
 | Folder | What | Owner |
@@ -54,6 +56,17 @@ pip install -r training/requirements.txt
 python training/train.py
 python training/export_onnx.py
 ```
+
+## Core ML export for the iPhone app
+```bash
+cd cores/object-detection
+.venv/bin/pip install -r training/requirements-coreml.txt                         # macOS only
+.venv/bin/python training/fetch_pretrained.py                                     # drone model
+.venv/bin/python training/fetch_pretrained.py --config configs/pretrained_everyday.yaml   # YOLO26n COCO, everyday objects
+.venv/bin/python training/export_coreml.py                                        # models/exports/coreml/{Drone,Everyday}.mlpackage
+```
+Settings (input size, INT8 or FP16) are in `configs/export_coreml.yaml`. The export scores the same AP50 as the
+PyTorch weights: [models/benchmarks/README.md](models/benchmarks/README.md#core-ml-export-for-the-iphone-app-2026-12-17).
 
 ## Release checklist
 1. Record model, dataset version, label guide version and code commit in `models/benchmarks/`.

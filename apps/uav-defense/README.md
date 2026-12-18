@@ -663,6 +663,7 @@ apps/uav-defense/
 ├── apps/web/         # web backend (port 8310): serves web/ and runs video analysis jobs
 ├── apps/video/       # command line application
 ├── web/              # operator UI: index.html, app.css, app.js (no build step)
+├── clients/ios/      # iPhone app: camera scan on the phone, red drone alert (DEPLOY.md to install it)
 ├── include/, src/    # application code: video input, video jobs, drawing, tracking types, bearing
 └── tests/            # application tests
 ```

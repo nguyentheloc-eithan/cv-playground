@@ -1,6 +1,7 @@
 """Download the pinned pretrained model into models/checkpoints/ and check its SHA-256.
 
     python training/fetch_pretrained.py [--config configs/pretrained.yaml]
+    python training/fetch_pretrained.py --config configs/pretrained_everyday.yaml   # COCO model for the iPhone app
 """
 import argparse
 import hashlib
@@ -30,7 +31,8 @@ def main() -> None:
         print(f"{target} already present")
         return
 
-    url = f"https://huggingface.co/{cfg['repo']}/resolve/{cfg['revision']}/{cfg['file']}"
+    # A config gives either a Hugging Face repo and revision, or a direct release URL.
+    url = cfg.get("url") or f"https://huggingface.co/{cfg['repo']}/resolve/{cfg['revision']}/{cfg['file']}"
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_suffix(target.suffix + ".part")
     print(f"downloading {url}")

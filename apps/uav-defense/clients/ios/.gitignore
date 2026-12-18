@@ -1,0 +1,11 @@
+# Models are built by cores/object-detection/training/export_coreml.py and copied in by scripts/copy_models.sh
+UAVDefenseMobile/Models/
+
+# Personal signing (team ID, bundle ID prefix)
+Config/Signing.local.xcconfig
+
+# Xcode per-user and build output
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/

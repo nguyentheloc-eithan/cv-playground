@@ -86,6 +86,20 @@ python evaluation/evaluate.py datasets/processed/eval/panouav_anchors --service 
 ```
 Record each run in `results.csv`. Use the same two sets to compare our own model with this one.
 
+## Core ML export for the iPhone app (2026-12-17)
+`training/export_coreml.py` makes `models/exports/coreml/Drone.mlpackage` (this model at 960 px, INT8 weights, 9.4 MB)
+and `Everyday.mlpackage` (YOLO26n COCO at 640 px, 2.6 MB). Scored with `evaluation/evaluate.py` against the PyTorch
+weights at the same 960 px input:
+
+| Set | PyTorch AP50 | Core ML AP50 | Core ML FP at 0.40 (PyTorch) |
+|---|---|---|---|
+| A, antiuav_rgbt_test | 0.756 | 0.778 | 31 (20) |
+| B, panouav_anchors | 0.265 | 0.294 | 8 (4) |
+
+The export loses no AP50 (Ultralytics feeds the Core ML model a square 960 px letterbox, which changes results a
+little). It finds more drones and also more false positives, so the app confirms a drone over several frames
+before it alarms. Speed on the Mac was 15 ms per image; phone speed is measured in the app's status strip.
+
 ## Next
 1. Fine-tune from this checkpoint: set `model: models/checkpoints/yolo26s-drone-1280.pt` in `configs/train_yolo.yaml`.
 2. Add a false-alarm set (birds, aircraft, empty sky) and night footage to the evaluation.
