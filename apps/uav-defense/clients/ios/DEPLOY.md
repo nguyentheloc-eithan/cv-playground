@@ -6,8 +6,8 @@ with a free Apple Account, and GitHub builds and tests it on each change.
 | What | Where | Cost |
 |---|---|---|
 | The app on your phone | Your Mac, Xcode, a free Apple Account | Free. The app stops opening after 7 days; reinstall (step 7). |
-| Source code | This GitHub repo (private) | Free |
-| Build and test check | GitHub Actions, `.github/workflows/ios-app.yml` | Free plan: about 190 macOS minutes a month. Runs only when the app changes. |
+| Source code | This GitHub repo (public) | Free |
+| Build and test check | GitHub Actions, `.github/workflows/ios-app.yml` | Free: GitHub's standard runners, macOS included, cost nothing on public repos. Runs only when the app changes. |
 | Model files | Rebuilt on any Mac from pinned, hash-checked downloads (step 2) | Free |
 
 Steps 1 to 4 are done once. After that, installing is one command (step 5).
@@ -137,7 +137,8 @@ again (`scripts/install_on_iphone.sh`). Settings are kept.
 something under `apps/uav-defense/clients/ios/` changes on a pull request or on `main`. It needs no secrets and
 does not sign anything. Model files are not in Git, so the 3 model tests are skipped there; `scripts/test.sh`
 runs all 28 on your Mac. It starts working once you push the workflow file. See the run time of the first run
-in the repo's **Actions** tab: macOS minutes count about 10 times faster than Linux against the free allowance.
+in the repo's **Actions** tab. If the repo is ever made private, macOS minutes count about 10 times faster
+than Linux against the free plan's allowance.
 
 ## What I need from you so I can deploy for you
 1. Step 1 done (your Apple Account in Xcode, with an Apple Development certificate). I cannot sign in for you.

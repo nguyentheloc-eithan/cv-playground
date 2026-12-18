@@ -1,6 +1,6 @@
 # Builds the iPhone app and runs its tests in the iOS Simulator. No signing, no secrets.
 # Model files are not in Git, so the three model tests are skipped here; run scripts/test.sh locally for them.
-# macOS runners use the free minutes about 10 times faster than Linux, so this runs only when the app changes.
+# Free on a public repo. It runs only when the app changes, which also keeps it cheap if the repo becomes private.
 name: iOS app
 
 on:
