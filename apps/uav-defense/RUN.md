@@ -129,3 +129,14 @@ Stop whatever holds the two ports:
 ```bash
 kill $(lsof -ti tcp:8300 -sTCP:LISTEN) $(lsof -ti tcp:8310 -sTCP:LISTEN)
 ```
+
+## Screenshots for the portfolio and posts
+
+Saves the console with the sample image and video, dark and light, as 2880 × 1800 PNGs in
+`~/Desktop/uav-defense-screens` (or the folder you name). It starts both services if they are not running and
+stops them afterwards. Needs the step 1 builds, the sample files, Node 22 or newer and Google Chrome.
+```bash
+cd /Users/eithan/Documents/priv/cv-playground/apps/uav-defense
+node scripts/capture_ui.mjs
+```
+The video frames come from Anti-UAV-RGBT, licensed for research use: credit it when you post them.
