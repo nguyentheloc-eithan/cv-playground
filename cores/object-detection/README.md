@@ -51,10 +51,12 @@ Each frame is sent as JPEG, which adds encoding and transfer time. The app print
 check it against the latency budget on the target hardware.
 
 ## Train and export (Python, inside this folder)
+Step by step, from your own phone videos to the app: **[TRAINING.md](TRAINING.md)**.
 ```bash
-pip install -r training/requirements.txt
-python training/train.py
-python training/export_onnx.py
+.venv/bin/python training/prelabel.py clip.mov                  # frames + draft boxes to correct in CVAT
+.venv/bin/python training/build_dataset.py datasets/raw/own/*    # check labels, split by clip
+.venv/bin/python training/train.py                               # fine-tune (configs/train_yolo.yaml)
+.venv/bin/python training/export_onnx.py                         # for the service; export_coreml.py for the app
 ```
 
 ## Core ML export for the iPhone app
@@ -62,11 +64,12 @@ python training/export_onnx.py
 cd cores/object-detection
 .venv/bin/pip install -r training/requirements-coreml.txt                         # macOS only
 .venv/bin/python training/fetch_pretrained.py                                     # drone model
-.venv/bin/python training/fetch_pretrained.py --config configs/pretrained_everyday.yaml   # YOLO26n COCO, everyday objects
-.venv/bin/python training/export_coreml.py                                        # models/exports/coreml/{Drone,Everyday}.mlpackage
+.venv/bin/python training/fetch_pretrained.py --config configs/pretrained_everyday.yaml   # YOLO26s COCO, objects "Accurate"
+.venv/bin/python training/fetch_pretrained.py --config configs/pretrained_wide.yaml       # YOLO26s Objects365, objects "Wide"
+.venv/bin/python training/export_coreml.py                                        # models/exports/coreml/{Drone,Everyday,Wide}.mlpackage
 ```
-Settings (input size, INT8 or FP16) are in `configs/export_coreml.yaml`. The export scores the same AP50 as the
-PyTorch weights: [models/benchmarks/README.md](models/benchmarks/README.md#core-ml-export-for-the-iphone-app-2026-12-17).
+Settings (input size, INT8 or FP16) are in `configs/export_coreml.yaml`. Why these models and sizes, with their
+scores: [models/benchmarks/README.md](models/benchmarks/README.md).
 
 ## Release checklist
 1. Record model, dataset version, label guide version and code commit in `models/benchmarks/`.

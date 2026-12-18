@@ -100,7 +100,45 @@ The export loses no AP50 (Ultralytics feeds the Core ML model a square 960 px le
 little). It finds more drones and also more false positives, so the app confirms a drone over several frames
 before it alarms. Speed on the Mac was 15 ms per image; phone speed is measured in the app's status strip.
 
+### Input size and precision for the app (2026-12-18)
+Same model, Core ML, scored with `evaluation/evaluate.py` on the Mac (Apple M5). P, R and FP at 40%, the app's default.
+
+| Export | Set A AP50 | A: P / R / FP | Set B AP50 | B: P / R / FP | Mac time |
+|---|---|---|---|---|---|
+| 960 px, INT8 (before) | 0.778 | 0.911 / 0.691 / 31 | 0.294 | 0.714 / 0.168 / 8 | 18 ms |
+| 960 px, FP16 | 0.777 | 0.915 / 0.678 / 29 | 0.295 | 0.704 / 0.160 / 8 | 19 ms |
+| **1280 px, INT8 (now)** | 0.778 | **0.949 / 0.689 / 17** | 0.273 | 0.735 / **0.210** / 9 | 28 ms |
+| 1280 px, FP16 | 0.779 | 0.949 / 0.691 / 17 | 0.274 | 0.727 / 0.202 / 9 | 29 ms |
+
+**Decision:** the app runs 1280 px INT8. At the app's threshold it raises 45% fewer false positives on set A for
+the same recall, and finds 25% more of set B's small drones (25 against 20 of 119). FP16 gains nothing over INT8
+and is twice the size. AP50 on set B drops a little (it counts the low-confidence boxes the app filters out). It
+costs about 1.5 times the time per frame; phone speed is read in the app's status strip.
+
+The everyday-object model's merge with the drone model cancelled no drone on either set (COCO YOLO26n, YOLO26s,
+and Objects365 YOLO26n and YOLO26s tried).
+
+### Everyday-object model for the app (2026-12-18)
+Scored on **COCO val2017** (5,000 images, 80 classes), Core ML INT8 at 640 px on the Mac (Apple M5). Objects365
+models are scored on the COCO classes by name, with their finer classes rolled into the COCO parent (wild bird,
+pigeon… → bird; SUV, van… → car; sailboat, ship → boat; soccer, tennis ball… → sports ball). That favours the COCO
+models, which follow COCO's labelling rules. mAP50 uses COCO's 101-point interpolation; P and R are over all boxes.
+
+| Model | Classes | mAP50 | P / R at 40% | P / R at 50% | Mac time |
+|---|---|---|---|---|---|
+| YOLO26n COCO (before) | 80 | 0.543 | 0.859 / 0.399 | 0.899 / 0.350 | 6.6 ms |
+| **YOLO26s COCO ("Accurate")** | 80 | **0.628** | 0.843 / **0.505** | 0.887 / 0.452 | 7.8 ms |
+| YOLO26n Objects365 | 365 | 0.432 | 0.793 / 0.351 | 0.849 / 0.305 | 7.3 ms |
+| **YOLO26s Objects365 ("Wide")** | 365 | 0.535 | 0.761 / 0.466 | 0.812 / 0.417 | 8.7 ms |
+
+**Decision:** the app ships both s models and a setting. "Accurate" (default) finds 27% more objects than the old
+YOLO26n at the same threshold; at 50% it beats YOLO26n at 40% on both precision and recall. "Wide" knows 4.5 times
+as many kinds of objects (sneakers, glasses, helmet, street lights, power outlet…) but is wrong more often on
+common ones. Both are 9.4–9.5 MB. On the drone test sets, Objects365 labels drones only as airplane or wild bird;
+COCO YOLO26n also called them traffic light, person, sheep or cow. Re-run: `evaluation/coco_objects.py` (how to get
+COCO val2017 is in its header).
+
 ## Next
-1. Fine-tune from this checkpoint: set `model: models/checkpoints/yolo26s-drone-1280.pt` in `configs/train_yolo.yaml`.
+1. Fine-tune from this checkpoint on our own footage: [TRAINING.md](../../TRAINING.md).
 2. Add a false-alarm set (birds, aircraft, empty sky) and night footage to the evaluation.
 3. Add small drones (under 32 px) to the training data. This is where every model fails.

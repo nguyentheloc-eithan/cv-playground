@@ -1,0 +1,10 @@
+# Wide everyday-object detector for the iPhone app's "Wide" setting: YOLO26s trained by Ultralytics on Objects365 v1
+# (365 classes: the COCO kinds plus sneakers, glasses, helmet, street lights, power outlet, ...).
+# training/fetch_pretrained.py downloads it into models/checkpoints/ and checks the hash. Pinned on 2026-12-18;
+# its pickle imports only torch, ultralytics and Python builtins (checked before first load).
+name: yolo26s-objv1-150
+url: https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s-objv1-150.pt
+file: yolo26s-objv1-150.pt
+sha256: 9d879c1bf2f79703d0b6175220fb113c6d8b700d61d30fcf4e37a664911933f0
+license: AGPL-3.0
+classes: Objects365 365

@@ -30,22 +30,53 @@ final class ModelTests: XCTestCase {
 
     func testModelsLoadWithTheirClassNames() throws {
         let pipeline = try pipeline()
-        XCTAssertEqual(pipeline.drone.side, 960)
+        XCTAssertEqual(pipeline.drone.side, 1280)
         XCTAssertEqual(pipeline.drone.names[0], "drone")
-        XCTAssertEqual(pipeline.everyday.side, 640)
-        XCTAssertEqual(pipeline.everyday.names.count, 80)
+        XCTAssertEqual(pipeline.objects(.accurate).side, 640)
+        XCTAssertEqual(pipeline.objects(.accurate).names.count, 80)
+        XCTAssertEqual(pipeline.objects(.wide).side, 640)
+        XCTAssertEqual(pipeline.objects(.wide).names.count, 365)
     }
 
-    func testEverydayModelFindsTheBusAndPeople() throws {
+    func testBothObjectModelsFindTheBusAndPeople() throws {
         let pipeline = try pipeline()
-        let boxes = try pipeline.everyday.detect(try frame("UAVD_TEST_OBJECTS_IMAGE"), minimumScore: 0.4)
-        let labels = boxes.map(\.label)
-        XCTAssertTrue(labels.contains("bus"), "\(labels)")
-        XCTAssertGreaterThanOrEqual(labels.filter { $0 == "person" }.count, 3, "\(labels)")
-        let bus = try XCTUnwrap(boxes.first { $0.label == "bus" })
-        // Ultralytics' Python run of the same export put the bus at about x 0.01–1.0, y 0.21–0.70.
-        XCTAssertEqual(bus.rect.minY, 0.21, accuracy: 0.05)
-        XCTAssertEqual(bus.rect.maxY, 0.70, accuracy: 0.05)
+        let image = try frame("UAVD_TEST_OBJECTS_IMAGE")
+        for object in ObjectModel.allCases {
+            let boxes = try pipeline.objects(object).detect(image, minimumScore: 0.4)
+            let labels = boxes.map(\.label)
+            XCTAssertTrue(labels.contains("bus"), "\(object): \(labels)")
+            XCTAssertGreaterThanOrEqual(labels.filter { $0 == "person" }.count, 3, "\(object): \(labels)")
+            let bus = try XCTUnwrap(boxes.first { $0.label == "bus" })
+            // Ultralytics' Python run of the same exports put the bus at about y 0.21–0.68.
+            XCTAssertEqual(bus.rect.minY, 0.21, accuracy: 0.05, "\(object)")
+            XCTAssertEqual(bus.rect.maxY, 0.68, accuracy: 0.05, "\(object)")
+        }
+    }
+
+    func testTheObjectSettingPicksTheModel() throws {
+        let pipeline = try pipeline()
+        let image = try frame("UAVD_TEST_OBJECTS_IMAGE")
+        defer {
+            pipeline.setObjectModel(.accurate)
+            pipeline.setObjectsEnabled(true)
+        }
+        let accurate = Set(pipeline.objects(.accurate).names.values)
+        let wide = Set(pipeline.objects(.wide).names.values)
+
+        pipeline.setObjectModel(.wide)
+        let wideLabels = try pipeline.process(image).detections.filter { $0.kind == .object }.map(\.label)
+        XCTAssertTrue(wideLabels.contains { !accurate.contains($0) }, "a kind only the wide model knows: \(wideLabels)")
+        XCTAssertTrue(wideLabels.allSatisfy(wide.contains))
+
+        pipeline.setObjectModel(.accurate)
+        let accurateLabels = try pipeline.process(image).detections.filter { $0.kind == .object }.map(\.label)
+        XCTAssertFalse(accurateLabels.isEmpty)
+        XCTAssertTrue(accurateLabels.allSatisfy(accurate.contains), "\(accurateLabels)")
+
+        pipeline.setObjectsEnabled(false)
+        let result = try pipeline.process(image)
+        XCTAssertFalse(result.detections.contains { $0.kind == .object })
+        XCTAssertNil(result.everydayMilliseconds)
     }
 
     func testDroneModelRaisesADroneOnAnEvaluationFrame() throws {

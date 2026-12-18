@@ -36,12 +36,13 @@ From the repo root:
 cd cores/object-detection
 .venv/bin/pip install -r training/requirements-coreml.txt
 .venv/bin/python training/fetch_pretrained.py                                          # drone model
-.venv/bin/python training/fetch_pretrained.py --config configs/pretrained_everyday.yaml  # everyday objects
+.venv/bin/python training/fetch_pretrained.py --config configs/pretrained_everyday.yaml  # objects, Accurate
+.venv/bin/python training/fetch_pretrained.py --config configs/pretrained_wide.yaml      # objects, Wide
 .venv/bin/python training/export_coreml.py       # about 1 minute
 cd ../../apps/uav-defense/clients/ios
 scripts/copy_models.sh
 ```
-You should see `copied Drone.mlpackage (9.4M)` and `copied Everyday.mlpackage (2.6M)`.
+You should see `copied Drone.mlpackage (9.4M)`, `copied Everyday.mlpackage (9.4M)` and `copied Wide.mlpackage (9.5M)`.
 
 ## Step 3. Set your signing values (once)
 1. Find your **Team ID**, the 10 characters after `OU=`:
@@ -100,7 +101,9 @@ When the app opens it asks for the camera: tap **Allow**. The first launch after
 
 ## Step 6. Test it
 1. **Everyday objects.** Walk around and point at a cup, laptop, bottle, phone, keyboard, chair, a person.
-   Cyan boxes with names and confidence appear. The top strip says **Clear**.
+   Cyan boxes with names and confidence appear. The top strip says **Clear**. In Settings (the sliders button),
+   **Object model** switches between **Accurate** (80 common kinds, right more often) and **Wide** (365 kinds,
+   such as sneakers, glasses, helmet, street lights; wrong more often).
 2. **Drone on the laptop.** On the laptop, play a drone video full screen (for example an Anti-UAV clip from our
    evaluation data, or any drone video). Hold the phone 30 to 50 cm away so the laptop screen fills most of the view.
    - A red **DRONE nn%** box appears and the top strip shows **Possible drone**.
@@ -129,14 +132,15 @@ again (`scripts/install_on_iphone.sh`). Settings are kept.
 
 ## Update the app or the models
 - **Code changed:** run step 5 again.
-- **New model** (our own trained model, or a different input size in `configs/export_coreml.yaml`): step 2, then
-  step 5. Record the new model's scores in `cores/object-detection/models/benchmarks/` first.
+- **New model** (our own trained model, see `cores/object-detection/TRAINING.md`, or a different input size in
+  `configs/export_coreml.yaml`): step 2, then step 5. Record the new model's scores in
+  `cores/object-detection/models/benchmarks/` first.
 
 ## GitHub check (free)
 `.github/workflows/ios-app.yml` builds the app, runs the tests in the Simulator and compiles it for iPhone whenever
 something under `apps/uav-defense/clients/ios/` changes on a pull request or on `main`. It needs no secrets and
 does not sign anything. Model files are not in Git, so the 3 model tests are skipped there; `scripts/test.sh`
-runs all 28 on your Mac. It starts working once you push the workflow file. See the run time of the first run
+runs all 29 on your Mac. It starts working once you push the workflow file. See the run time of the first run
 in the repo's **Actions** tab. If the repo is ever made private, macOS minutes count about 10 times faster
 than Linux against the free plan's allowance.
 

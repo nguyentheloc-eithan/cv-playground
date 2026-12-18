@@ -15,42 +15,62 @@ enum PipelineError: Error, LocalizedError {
     }
 }
 
-/// Runs the drone model and the everyday-object model on each camera frame and merges their boxes.
+/// Runs the drone model and the chosen everyday-object model on each camera frame and merges their boxes.
 /// Called from the camera's frame queue only.
 final class DetectionPipeline: @unchecked Sendable {
     /// The lowest score kept. The confidence slider filters above this on the main thread.
     static let minimumScore: Float = 0.15
     /// An everyday box that overlaps a drone-model box this much is hidden (the drone model knows aircraft better).
     static let overlapToHide: CGFloat = 0.5
-    static let modelNames = ["Drone", "Everyday"]
+    static let droneModelName = "Drone"
+    static var modelNames: [String] { [droneModelName] + ObjectModel.allCases.map(\.resource) }
 
-    let drone: YOLODetector
-    let everyday: YOLODetector
-    private let everydayOn = OSAllocatedUnfairLock(initialState: true)
-
-    init(drone: YOLODetector, everyday: YOLODetector) {
-        self.drone = drone
-        self.everyday = everyday
+    private struct ObjectsSetting {
+        var on = true
+        var model = ObjectModel.accurate
     }
 
-    /// Loads Drone.mlmodelc and Everyday.mlmodelc from the app bundle (Xcode compiles the .mlpackage files).
-    /// Slow the first time on a phone (the Neural Engine prepares the model): call it off the main thread.
+    let drone: YOLODetector
+    private let objectModels: [ObjectModel: YOLODetector]
+    private let objectsSetting = OSAllocatedUnfairLock(initialState: ObjectsSetting())
+
+    init(drone: YOLODetector, objectModels: [ObjectModel: YOLODetector]) {
+        precondition(ObjectModel.allCases.allSatisfy { objectModels[$0] != nil }, "every object model is needed")
+        self.drone = drone
+        self.objectModels = objectModels
+    }
+
+    /// Loads Drone.mlmodelc and every object model from the app bundle (Xcode compiles the .mlpackage files).
+    /// Slow the first time on a phone (the Neural Engine prepares the models): call it off the main thread.
     static func loadFromBundle(_ bundle: Bundle = .main, computeUnits: MLComputeUnits = .all) throws -> DetectionPipeline {
         let urls = modelNames.map { bundle.url(forResource: $0, withExtension: "mlmodelc") }
         let missing = zip(modelNames, urls).filter { $0.1 == nil }.map(\.0)
-        guard missing.isEmpty, let droneURL = urls[0], let everydayURL = urls[1] else {
-            throw PipelineError.modelsMissing(missing)
-        }
+        guard missing.isEmpty else { throw PipelineError.modelsMissing(missing) }
+        let url = Dictionary(uniqueKeysWithValues: zip(modelNames, urls.compactMap { $0 }))
         let configuration = MLModelConfiguration()
         configuration.computeUnits = computeUnits
+        var objectModels: [ObjectModel: YOLODetector] = [:]
+        for model in ObjectModel.allCases {
+            objectModels[model] = try YOLODetector(modelURL: url[model.resource]!, configuration: configuration)
+        }
         return DetectionPipeline(
-            drone: try YOLODetector(modelURL: droneURL, configuration: configuration),
-            everyday: try YOLODetector(modelURL: everydayURL, configuration: configuration)
+            drone: try YOLODetector(modelURL: url[droneModelName]!, configuration: configuration),
+            objectModels: objectModels
         )
     }
 
-    func setEverydayEnabled(_ on: Bool) {
-        everydayOn.withLock { $0 = on }
+    /// The detector behind an object-model setting.
+    func objects(_ model: ObjectModel) -> YOLODetector {
+        objectModels[model]!
+    }
+
+    func setObjectsEnabled(_ on: Bool) {
+        objectsSetting.withLock { $0.on = on }
+    }
+
+    /// Takes effect from the next frame.
+    func setObjectModel(_ model: ObjectModel) {
+        objectsSetting.withLock { $0.model = model }
     }
 
     func process(_ frame: CVPixelBuffer) throws -> FrameResult {
@@ -62,9 +82,10 @@ final class DetectionPipeline: @unchecked Sendable {
 
         var everydayBoxes: [ModelBox] = []
         var everydayMilliseconds: Double?
-        if everydayOn.withLock({ $0 }) {
+        let setting = objectsSetting.withLock { $0 }
+        if setting.on {
             let start = ContinuousClock.now
-            everydayBoxes = try everyday.detect(frame, minimumScore: Self.minimumScore)
+            everydayBoxes = try objects(setting.model).detect(frame, minimumScore: Self.minimumScore)
             everydayMilliseconds = Self.milliseconds(since: start)
         }
 
@@ -77,8 +98,11 @@ final class DetectionPipeline: @unchecked Sendable {
         )
     }
 
-    /// Everyday classes a drone is often taken for. They never cancel a drone-model box.
-    static let skyLookalikes: Set<String> = ["airplane", "bird", "kite"]
+    /// Everyday classes a drone is often taken for, in COCO and Objects365 names. They never cancel a drone-model box.
+    static let skyLookalikes: Set<String> = [
+        "airplane", "bird", "kite", "helicopter", "balloon", "hotair balloon",
+        "wild bird", "pigeon", "parrot", "duck", "eagle", "goose", "swan",
+    ]
 
     /// Merges the two models' boxes:
     /// 1. A drone-model box is dropped when the everyday model sees the same box (overlap ≥ 0.5) more confidently

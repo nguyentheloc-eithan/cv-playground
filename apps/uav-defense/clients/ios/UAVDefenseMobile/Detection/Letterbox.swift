@@ -3,7 +3,7 @@ import CoreGraphics
 /// The square letterbox the models were trained and scored with (Ultralytics): scale the frame to fit,
 /// centre it, pad the rest with grey 114. Maps model boxes back to the frame.
 struct Letterbox: Equatable, Sendable {
-    /// Model input side in pixels (960 for the drone model, 640 for everyday objects).
+    /// Model input side in pixels (1280 for the drone model, 640 for everyday objects).
     let side: Int
     /// Source frame size in pixels.
     let frame: CGSize

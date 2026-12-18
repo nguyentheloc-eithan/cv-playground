@@ -8,7 +8,7 @@ repo="$(cd "$ios/../../../.." && pwd)"
 source_dir="$repo/cores/object-detection/models/exports/coreml"
 target_dir="$ios/UAVDefenseMobile/Models"
 
-for name in Drone Everyday; do
+for name in Drone Everyday Wide; do
   if [[ ! -d "$source_dir/$name.mlpackage" ]]; then
     echo "Missing $source_dir/$name.mlpackage" >&2
     echo "Build the models first (DEPLOY.md, step 2):" >&2
@@ -18,7 +18,7 @@ for name in Drone Everyday; do
 done
 
 mkdir -p "$target_dir"
-for name in Drone Everyday; do
+for name in Drone Everyday Wide; do
   rm -rf "$target_dir/$name.mlpackage"
   cp -R "$source_dir/$name.mlpackage" "$target_dir/"
   echo "copied $name.mlpackage ($(du -sh "$target_dir/$name.mlpackage" | cut -f1))"

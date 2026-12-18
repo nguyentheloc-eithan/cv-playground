@@ -1,9 +1,12 @@
-model: yolo26s.pt
-data: datasets/processed/uav_v1/data.yaml
-imgsz: 1280
-epochs: 100
-batch: 8
+# Fine-tuning the drone detector (TRAINING.md). training/train.py reads this; override any key on its command line.
+# Start from the current drone model so it keeps what it knows and learns your footage on top.
+model: models/checkpoints/yolo26s-drone-1280.pt
+data: datasets/processed/uav_v1/data.yaml   # written by training/build_dataset.py
+imgsz: 1280          # the size it was trained at and the iPhone app runs at; smaller drones need it
+epochs: 50
+patience: 15         # stop early when val stops improving for 15 epochs
+batch: 8             # lower it (4, 2) if you run out of memory
 seed: 42
-device: 0
+device: mps          # mps = Apple GPU on a Mac, 0 = first NVIDIA GPU, cpu = slow
 project: models/runs
 name: yolo26s_uav_v1

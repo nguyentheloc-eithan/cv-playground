@@ -77,6 +77,7 @@ final class DecodeTests: XCTestCase {
             droneModel: [ModelBox(classIndex: 0, label: "drone", score: 0.6, rect: spot)],
             everydayModel: [
                 ModelBox(classIndex: 4, label: "airplane", score: 0.9, rect: spot),   // COCO has no drone class
+                ModelBox(classIndex: 58, label: "wild bird", score: 0.8, rect: spot), // nor has Objects365
                 ModelBox(classIndex: 67, label: "cell phone", score: 0.3, rect: spot), // less sure than the drone model
             ]
         )

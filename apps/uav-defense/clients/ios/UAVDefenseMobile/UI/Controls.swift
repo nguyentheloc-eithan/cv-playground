@@ -193,13 +193,19 @@ struct SettingsSheet: View {
 
                 Section {
                     Toggle("Everyday objects", isOn: $model.showEveryday)
+                    Picker("Object model", selection: $model.objectModel) {
+                        ForEach(ObjectModel.allCases) { object in
+                            Text(objectLabel(object)).tag(object)
+                        }
+                    }
+                    .disabled(!model.showEveryday)
                     Picker("Zoom", selection: $model.zoom) {
                         Text("1×").tag(1.0)
                         Text("2×").tag(2.0)
                     }
                     .pickerStyle(.segmented)
                 } footer: {
-                    Text("Turn everyday objects off for a faster drone scan. 2× zoom helps with small or far drones.")
+                    Text("Accurate knows common objects and is right more often. Wide knows many more kinds of objects but guesses wrong more often. Neither changes the drone alarm. Turn everyday objects off for a faster drone scan. 2× zoom helps with small or far drones.")
                 }
 
                 Section {
@@ -225,5 +231,10 @@ struct SettingsSheet: View {
                 }
             }
         }
+    }
+
+    private func objectLabel(_ object: ObjectModel) -> String {
+        guard let kinds = model.objectKinds[object] else { return object.title }
+        return "\(object.title) · \(kinds) kinds"
     }
 }

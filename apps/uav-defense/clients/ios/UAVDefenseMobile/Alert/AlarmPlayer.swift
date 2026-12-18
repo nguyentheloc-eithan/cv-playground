@@ -5,7 +5,7 @@ import UIKit
 /// The siren uses the playback audio category, so it sounds even in Silent mode.
 @MainActor
 final class AlarmPlayer {
-    private var player: AVAudioPlayer?
+    private let siren = Siren()
     private var vibration: Task<Void, Never>?
     private let haptics = UINotificationFeedbackGenerator()
 
@@ -24,27 +24,17 @@ final class AlarmPlayer {
     }
 
     func setSound(_ on: Bool) {
-        guard on, isRinging else {
-            player?.stop()
-            return
+        if on && isRinging {
+            siren.play()
+        } else {
+            siren.stop()
         }
-        if player == nil {
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, options: [.duckOthers])
-            try? session.setActive(true)
-            player = try? AVAudioPlayer(data: Self.sirenWAV())
-            player?.numberOfLoops = -1
-            player?.volume = 1
-        }
-        player?.play()
     }
 
     func stop() {
         vibration?.cancel()
         vibration = nil
-        player?.stop()
-        player?.currentTime = 0
-        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        siren.stop()
     }
 
     /// One second of 16-bit mono PCM: 960 Hz then 720 Hz, with short fades so the loop does not click.
@@ -72,5 +62,42 @@ final class AlarmPlayer {
         data.append(contentsOf: Array("data".utf8)); append(UInt32(payload))
         for sample in samples { append(sample) }
         return data
+    }
+}
+
+/// The siren's audio, on its own serial queue: turning the audio session on or off can block for a while, which
+/// would freeze the screen on the main thread. The session is turned off only if the siren turned it on, so leaving
+/// the app without an alarm touches no audio at all. Calls run in the order made.
+private final class Siren: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "uavdefense.mobile.siren", qos: .userInitiated)
+    // Touched only on `queue`.
+    private var player: AVAudioPlayer?
+    private var sessionActive = false
+
+    func play() {
+        queue.async { [self] in
+            if !sessionActive {
+                let session = AVAudioSession.sharedInstance()
+                try? session.setCategory(.playback, options: [.duckOthers])
+                sessionActive = (try? session.setActive(true)) != nil
+            }
+            if player == nil {
+                player = try? AVAudioPlayer(data: AlarmPlayer.sirenWAV())
+                player?.numberOfLoops = -1
+                player?.volume = 1
+            }
+            player?.play()
+        }
+    }
+
+    func stop() {
+        queue.async { [self] in
+            player?.stop()
+            player?.currentTime = 0
+            if sessionActive {
+                try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+                sessionActive = false
+            }
+        }
     }
 }

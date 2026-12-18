@@ -23,6 +23,7 @@ final class ScanModel {
     private enum Key {
         static let confidence = "confidence"
         static let showEveryday = "showEveryday"
+        static let objectModel = "objectModel"
         static let soundOn = "soundOn"
         static let zoom = "zoom"
     }
@@ -36,6 +37,8 @@ final class ScanModel {
     private(set) var droneMilliseconds: Double = 0
     private(set) var everydayMilliseconds: Double?
     private(set) var models: [ModelInfo] = []
+    /// How many kinds of objects each object model knows, once loaded.
+    private(set) var objectKinds: [ObjectModel: Int] = [:]
     /// Set when a debug build is fed a still image instead of the camera.
     private(set) var stillImage: UIImage?
 
@@ -46,7 +49,14 @@ final class ScanModel {
     var showEveryday: Bool = UserDefaults.standard.object(forKey: Key.showEveryday) as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(showEveryday, forKey: Key.showEveryday)
-            pipeline?.setEverydayEnabled(showEveryday)
+            pipeline?.setObjectsEnabled(showEveryday)
+        }
+    }
+    var objectModel: ObjectModel =
+        UserDefaults.standard.string(forKey: Key.objectModel).flatMap(ObjectModel.init(rawValue:)) ?? .accurate {
+        didSet {
+            UserDefaults.standard.set(objectModel.rawValue, forKey: Key.objectModel)
+            pipeline?.setObjectModel(objectModel)
         }
     }
     var soundOn: Bool = UserDefaults.standard.object(forKey: Key.soundOn) as? Bool ?? true {
@@ -112,12 +122,15 @@ final class ScanModel {
             phase = .failed(error.localizedDescription)
             return
         }
-        pipeline.setEverydayEnabled(showEveryday)
+        pipeline.setObjectsEnabled(showEveryday)
+        pipeline.setObjectModel(objectModel)
         self.pipeline = pipeline
-        models = [
-            ModelInfo(name: "Drone", side: pipeline.drone.side, classes: pipeline.drone.names.count),
-            ModelInfo(name: "Everyday", side: pipeline.everyday.side, classes: pipeline.everyday.names.count),
-        ]
+        models = [ModelInfo(name: "Drone", side: pipeline.drone.side, classes: pipeline.drone.names.count)]
+        for object in ObjectModel.allCases {
+            let detector = pipeline.objects(object)
+            models.append(ModelInfo(name: "Objects, \(object.title.lowercased())", side: detector.side, classes: detector.names.count))
+            objectKinds[object] = detector.names.count
+        }
         let onFrame = Self.frameHandler(pipeline: pipeline, model: self)
         self.onFrame = onFrame
 
@@ -153,7 +166,8 @@ final class ScanModel {
     /// The app left the screen (home screen, app switcher, Control Center, locked): stop scanning, stop the
     /// alarm and forget the alert. Scanning starts fresh when the app is back.
     func pause() {
-        Self.log.notice("scan paused")
+        // iOS reports leaving the app in two steps (inactive, then background); log the first only.
+        if scanning { Self.log.notice("scan paused") }
         scanning = false
         camera.stop()
         #if DEBUG
