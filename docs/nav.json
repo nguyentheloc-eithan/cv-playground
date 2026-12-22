@@ -1,41 +1,90 @@
 {
-  "Playground": {
-    "Home": "content/home.md",
-    "Overview": "../README.md",
-    "Conventions": "CONVENTIONS.md",
-    "Ownership": "OWNERSHIP.md",
-    "Services and ports": "SERVICES.md"
-  },
-  "Cores": {
-    "Overview": "../cores/README.md",
-    "Face recognition": "../cores/face-recognition/README.md",
-    "Object detection": "../cores/object-detection/README.md",
-    "Object detection: model choice": "../cores/object-detection/models/benchmarks/README.md",
-    "Document analysis (planned)": "../cores/document-analysis/README.md"
-  },
-  "UAV defense": {
-    "README": "../apps/uav-defense/README.md",
-    "Run UAV defense": "../apps/uav-defense/RUN.md",
-    "Plan": "../apps/uav-defense/plan.md",
-    "Platform design": "content/uav-defense/platform.md",
-    "Video analysis": "content/uav-defense/video-analysis.md"
-  },
-  "Solavis": {
-    "Requirements (SRS)": "content/solavis/solavis-srs.md",
-    "Hardware spec": "content/solavis/solavis-hardware.md",
-    "Software design": "content/solavis/solavis-software.md",
-    "Implementation plan": "content/solavis/solavis-implementation-plan.md",
-    "Website draft": "content/solavis/solavis-website.md",
-    "Earlier MVP plan": "content/solavis/gate-camera-mvp.md",
-    "Original Pi plan": "content/solavis/solar-gate-camera.md"
-  },
-  "Solavis app": {
-    "README": "../apps/solavis/README.md",
-    "Client apps": "../apps/solavis/clients/README.md",
-    "Run Solavis": "../apps/solavis/solavis/RUN.md",
-    "Security": "../apps/solavis/docs/SECURITY.md",
-    "MVP": "../apps/solavis/docs/MVP.md",
-    "Clients": "../apps/solavis/docs/CLIENTS.md",
-    "Mobile": "../apps/solavis/docs/MOBILE.md"
-  }
+  "title": "CV Playground",
+  "spaces": [
+    {
+      "id": "pond-guard", "kind": "Projects", "title": "Pond Guard", "status": "Planning",
+      "summary": "One camera that calls for help when a person falls, a fish jumps out, or anything falls into the pond.",
+      "groups": [
+        { "title": "Start here", "pages": {
+          "Overview": "content/pond-guard/overview.md",
+          "Roadmap": "content/pond-guard/roadmap.md" } },
+        { "title": "Research", "pages": {
+          "Research review": "content/pond-guard/research.md",
+          "Concepts to learn": "content/pond-guard/concepts.md",
+          "Data protocol": "content/pond-guard/data-protocol.md",
+          "Training and evaluation": "content/pond-guard/training-and-evaluation.md" } },
+        { "title": "Engineering", "pages": {
+          "System design": "content/pond-guard/system-design.md" } }
+      ]
+    },
+    {
+      "id": "uav-defense", "kind": "Projects", "title": "UAV Defense", "status": "Early development",
+      "summary": "Detects drones in images and video, with a web console and an iPhone app.",
+      "groups": [
+        { "title": "Start here", "pages": {
+          "Overview": "../apps/uav-defense/README.md",
+          "Run UAV Defense": "../apps/uav-defense/RUN.md",
+          "Plan": "../apps/uav-defense/plan.md" } },
+        { "title": "Design", "pages": {
+          "Platform design": "content/uav-defense/platform.md",
+          "Video analysis": "content/uav-defense/video-analysis.md" } },
+        { "title": "iPhone app", "pages": {
+          "iPhone app": "../apps/uav-defense/clients/ios/README.md",
+          "Deploy to iPhone": "../apps/uav-defense/clients/ios/DEPLOY.md" } }
+      ]
+    },
+    {
+      "id": "solavis", "kind": "Projects", "title": "Solavis", "status": "MVP",
+      "summary": "Gate camera and face register, with a backend, web and mobile apps.",
+      "groups": [
+        { "title": "Start here", "pages": {
+          "Overview": "../apps/solavis/README.md",
+          "Run Solavis": "../apps/solavis/solavis/RUN.md",
+          "MVP": "../apps/solavis/docs/MVP.md",
+          "Security": "../apps/solavis/docs/SECURITY.md" } },
+        { "title": "Clients", "pages": {
+          "Client apps": "../apps/solavis/clients/README.md",
+          "Clients design": "../apps/solavis/docs/CLIENTS.md",
+          "Mobile": "../apps/solavis/docs/MOBILE.md" } },
+        { "title": "Product design", "pages": {
+          "Requirements (SRS)": "content/solavis/solavis-srs.md",
+          "Hardware spec": "content/solavis/solavis-hardware.md",
+          "Software design": "content/solavis/solavis-software.md",
+          "Implementation plan": "content/solavis/solavis-implementation-plan.md",
+          "Website draft": "content/solavis/solavis-website.md" } },
+        { "title": "Earlier plans", "pages": {
+          "Earlier MVP plan": "content/solavis/gate-camera-mvp.md",
+          "Original Pi plan": "content/solavis/solar-gate-camera.md" } }
+      ]
+    },
+    {
+      "id": "face-recognition", "kind": "Cores", "title": "Face recognition", "status": "Working",
+      "summary": "Finds faces, turns them into vectors and compares them.",
+      "groups": [ { "pages": { "Overview": "../cores/face-recognition/README.md", "Models": "../cores/face-recognition/models/README.md" } } ]
+    },
+    {
+      "id": "object-detection", "kind": "Cores", "title": "Object detection", "status": "Working",
+      "summary": "Image in, detections out. Runs the drone model today.",
+      "groups": [ { "pages": {
+        "Overview": "../cores/object-detection/README.md",
+        "Training guide": "../cores/object-detection/TRAINING.md",
+        "Dataset sources": "../cores/object-detection/datasets/SOURCES.md",
+        "Model choice": "../cores/object-detection/models/benchmarks/README.md" } } ]
+    },
+    {
+      "id": "document-analysis", "kind": "Cores", "title": "Document analysis", "status": "Planned",
+      "summary": "Reads hardware documents and describes how to integrate them.",
+      "groups": [ { "pages": { "Overview": "../cores/document-analysis/README.md" } } ]
+    },
+    {
+      "id": "workspace", "kind": "Workspace", "title": "Shared guides",
+      "summary": "Repository layout, conventions, ownership, services and ports.",
+      "groups": [ { "pages": {
+        "Repository overview": "../README.md",
+        "Conventions": "CONVENTIONS.md",
+        "Ownership": "OWNERSHIP.md",
+        "Services and ports": "SERVICES.md",
+        "Cores overview": "../cores/README.md" } } ]
+    }
+  ]
 }

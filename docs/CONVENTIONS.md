@@ -22,6 +22,14 @@
 - Record experiments with: date, model, data, settings, metric, conclusion.
 - Name folders `kebab-case`; Python packages `snake_case`.
 
+## Documents
+- How to run a thing: `README.md` next to its code. Research, design and plans: `docs/content/<project>/`.
+- Add a project to the docs site by adding one entry to `spaces` in `docs/nav.json`: `id`, `kind` (`Projects`, `Cores` or
+  `Workspace`), `title`, `status`, `summary` and `groups` of pages. The home page, menu and search are built from it.
+- A research project starts with these pages: overview, research review, data protocol, training and evaluation, system
+  design, roadmap. [Pond Guard](content/pond-guard/overview.md) is the example.
+- After adding, moving or renaming a page, run `python3 docs/check_docs.py`.
+
 ## Git
 - Commits are made by hand, one topic per commit.
 - Branch per area when useful (`uav/...`, `face/...`).

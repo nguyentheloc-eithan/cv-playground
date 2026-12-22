@@ -695,7 +695,7 @@ The project follows a **vertical-slice** strategy: build one simple working pipe
 | 12    | Simulated multi-sensor fusion    | Fusion architecture tested with simulated sensors          |
 | 13    | Physical sensor integration      | Real hardware, when available                              |
 
-The detailed plan, with tasks and completion criteria for each phase, is in [`docs/development-plan.md`](docs/development-plan.md).
+The detailed plan, with tasks and completion criteria for each phase, is in [`plan.md`](plan.md).
 
 ---
 

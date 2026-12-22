@@ -25,6 +25,7 @@ infra/             infrastructure notes
 | --- | ---- | ----- | ------ |
 | [solavis](apps/solavis) | Gate camera and face register: backend, web and mobile apps | Python, Flutter | MVP |
 | [uav-defense](apps/uav-defense) | UAV detection console (image and video upload), later localization and tracking | C++, HTML/JS | early development |
+| pond-guard ([docs](docs/content/pond-guard/overview.md)) | Garden pond camera: falls, fish out of the water, anything falling in | Python | planning, no code yet |
 
 Services and ports: [docs/SERVICES.md](docs/SERVICES.md). Who owns what: [docs/OWNERSHIP.md](docs/OWNERSHIP.md). How to add things: [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
 
@@ -40,4 +41,4 @@ All documents are markdown, shown by one viewer in `docs/`. From the repo root:
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Then open <http://127.0.0.1:8000/docs/>.
+Then open <http://127.0.0.1:8000/docs/>. To add a project, see [docs/CONVENTIONS.md](docs/CONVENTIONS.md#documents).

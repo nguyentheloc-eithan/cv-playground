@@ -8,6 +8,7 @@ One area, one folder, one team. Today one person holds every role.
 | `area:solavis` | rest of `apps/solavis/` (backend, `clients/`) | Solavis software |
 | `area:detection` | `cores/object-detection/` | Drone AI |
 | `area:uav-app` | rest of `apps/uav-defense/` | UAV software |
+| `area:pond-guard` (planned) | `apps/pond-guard/`, `cores/pose-estimation/`, `docs/content/pond-guard/` | Pond Guard |
 | `area:doc-ai` (planned) | `cores/document-analysis/` | Document AI |
 
 Apps use an AI module only through its contract, described in that module's `README.md`.
