@@ -1,0 +1,389 @@
+"""Event rules. Time comes in as an argument and nothing here touches a camera or a clock, so tests are exact.
+
+Points are pixels. `size` thresholds are shares of the frame width, `area` thresholds shares of the frame area.
+"""
+import math
+from collections import deque
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+
+ANIMALS = {"bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe"}
+SHOULDERS, HIPS, ANKLES = (5, 6), (11, 12), (15, 16)
+EDGE = 0.04                 # "near the edge", and the radius looked at around a point
+POINT = 0.3                 # keypoints below this confidence are ignored
+
+
+@dataclass
+class Event:
+    type: str
+    level: str              # urgent | normal
+    t: float
+    box: list | None = None
+    detail: dict = field(default_factory=dict)
+
+
+@dataclass
+class Person:
+    box: list
+    seen: float
+    feet: tuple
+    posture: str = "unknown"
+    heights: deque = field(default_factory=lambda: deque(maxlen=15))
+    last_up: float | None = None
+    ups: int = 0
+    down_since: float | None = None
+    downs: int = 0
+    fall_sent: bool = False
+    hips: deque = field(default_factory=lambda: deque(maxlen=60))   # (t, height in the picture)
+    drop: float = 0.0       # largest fall of the hips within a second, in standing body heights
+    wet: int = 0
+    dry_since: float | None = None
+    water_sent: bool = False
+
+
+@dataclass
+class Track:
+    points: deque           # latest (t, x, y of the lowest point, area)
+    began: float            # depth of its first point
+    length: int = 1
+    outside: deque = field(default_factory=lambda: deque(maxlen=25))    # areas while outside the water
+    fast: bool = False
+    done: bool = False
+
+
+@dataclass
+class Entry:
+    t: float
+    x: float
+    y: float
+    area: float
+    splash: float = 0.0
+    already: set = field(default_factory=set)       # classes in the water before this, so not what fell in
+    animal: str | None = None
+    thing: str | None = None
+
+
+@dataclass
+class Landing:
+    t: float
+    x: float
+    y: float
+    frames: int = 0
+    present: int = 0
+
+
+def middle(points, ids):
+    good = [points[i] for i in ids if points[i][2] >= POINT]
+    return (sum(p[0] for p in good) / len(good), sum(p[1] for p in good) / len(good)) if good else None
+
+
+def feet_of(box, points):
+    return (middle(points, ANKLES) if points else None) or (box[0] + box[2] / 2, box[1] + box[3])
+
+
+def overlap(a, b):
+    w = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+    h = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return 0.0
+    return w * h / (a[2] * a[3] + b[2] * b[3] - w * h)
+
+
+def near(box, x, y, grow=0.15):
+    dx, dy = box[2] * grow, box[3] * grow
+    return box[0] - dx <= x <= box[0] + box[2] + dx and box[1] - dy <= y <= box[1] + box[3] + dy
+
+
+class Rules:
+    def __init__(self, cfg, zones, width, height):
+        self.cfg, self.w, self.h = cfg, width, height
+        scale = np.array([width, height], np.float32)
+        self.water = (np.array(zones["water"], np.float32) * scale).reshape(-1, 1, 2)
+        self.bank = (np.array(zones["bank"], np.float32) * scale).reshape(-1, 1, 2)
+        self.people, self.tracks, self.entries, self.landings = [], [], [], []
+        self.objects, self.objects_t = [], -1e9
+        self.hits = {}
+        self.swimming = {}                      # class -> (first, last) time seen in the water
+        self.last = {}
+        self.last_splash = -1e9
+        self.maintenance_until = -1e9
+
+    # ---- helpers
+    def depth(self, x, y):
+        """Distance inside the water (positive) or outside it (negative), as a share of the frame width."""
+        return cv2.pointPolygonTest(self.water, (float(x), float(y)), True) / self.w
+
+    def on_bank(self, x, y):
+        return cv2.pointPolygonTest(self.bank, (float(x), float(y)), False) >= 0 > self.depth(x, y)
+
+    def by_the_pond(self, p):
+        """Is any part of where this person lies in the bank or water zone?"""
+        x, y, w, h = p.box
+        spots = [p.feet, (x, y + h), (x + w / 2, y + h), (x + w, y + h)]
+        return any(self.on_bank(*s) or self.depth(*s) >= 0 for s in spots)
+
+    def in_water(self, p, points):
+        if self.depth(*p.feet) > 0.005:
+            return True
+        # Fell in head first: the feet may still be on the bank. Only when lying, because the body of someone
+        # standing in front of the pond covers the water in the picture.
+        body = [middle(points, SHOULDERS), middle(points, HIPS)] if points and p.posture == "flat" else [None]
+        return all(b and self.depth(*b) > 0.005 for b in body)
+
+    def emit(self, out, event, key=None):
+        """Add an event unless the same thing was reported moments ago or the pond is being cleaned."""
+        if event.t < self.maintenance_until and event.type not in ("person_fall", "person_fall_pond"):
+            return
+        key = key or event.type
+        if event.t - self.last.get(key, -1e9) < self.cfg["cooldown_seconds"]:
+            return
+        self.last[key] = event.t
+        out.append(event)
+
+    # ---- people
+    def posture(self, person, box, points):
+        ratio = box[2] / max(box[3], 1)
+        shoulders, hips = (middle(points, SHOULDERS), middle(points, HIPS)) if points else (None, None)
+        if shoulders and hips:
+            angle = math.degrees(math.atan2(abs(hips[0] - shoulders[0]), hips[1] - shoulders[1]))
+            if angle > 55:
+                return "flat"
+        elif ratio > 1.2:
+            return "flat"
+        # Falling towards the camera keeps the torso "vertical" but the body suddenly becomes short and wide.
+        if person.heights and ratio > 0.85 and box[3] < 0.55 * float(np.median(person.heights)):
+            return "flat"
+        return "up" if ratio < 0.75 else "between"
+
+    def on_people(self, t, people):
+        out = []
+        people = [p for p in people if p["confidence"] >= self.cfg["person_confidence"]]
+        free = list(self.people)
+        for p in sorted(people, key=lambda p: -p["confidence"]):
+            box, points = p["bbox"], p.get("keypoints")
+            cx, cy = box[0] + box[2] / 2, box[1] + box[3] / 2
+
+            def cost(known):
+                kx, ky = known.box[0] + known.box[2] / 2, known.box[1] + known.box[3] / 2
+                far = math.hypot(cx - kx, cy - ky) / max(known.box[2], known.box[3], 1)
+                return far - overlap(box, known.box) if far < 0.9 else 9
+            best = min(free, key=cost, default=None)
+            if best is None or cost(best) >= 9:
+                best = Person(box, t, feet_of(box, points))
+                self.people.append(best)
+            else:
+                free.remove(best)
+            self._follow(out, t, best, box, points)
+        for person in free:
+            self._missing(out, t, person)
+        self.people = [p for p in self.people if t - p.seen < (12 if p.down_since else 2)]
+        return out
+
+    def _follow(self, out, t, p, box, points):
+        p.posture = self.posture(p, box, points)
+        p.box, p.seen, p.feet = box, t, feet_of(box, points)
+        # Water entry comes first: no waiting time beyond two detections in a row.
+        if self.in_water(p, points):
+            p.wet, p.dry_since = p.wet + 1, None
+            if p.wet >= 2 and not p.water_sent:
+                p.water_sent = True
+                self.emit(out, Event("person_in_water", "urgent", t, box))
+            return
+        hip = middle(points, HIPS) if points else None
+        p.hips.append((t, hip[1] if hip else box[1] + box[3] / 2))
+        p.wet = 0
+        p.dry_since = p.dry_since or t
+        if t - p.dry_since > 5:
+            p.water_sent = False
+
+        if p.posture == "up":
+            p.heights.append(box[3])
+            p.last_up, p.ups = t, p.ups + 1
+            if p.ups >= 2:
+                p.down_since, p.downs, p.fall_sent, p.drop = None, 0, False, 0.0
+            return
+        p.ups = 0
+        if p.posture == "flat":
+            if p.down_since is None and p.last_up is not None and t - p.last_up <= self.cfg["fall_seconds"]:
+                p.down_since = t
+            p.downs += p.down_since is not None
+        if p.down_since is not None and t - p.down_since <= 1 and p.heights:
+            tall = float(np.median(p.heights))
+            p.drop = max([p.drop] + [(p.hips[-1][1] - y) / tall for s, y in p.hips if t - s <= 1])
+        self._check_down(out, t, p)
+
+    def _check_down(self, out, t, p):
+        if not p.down_since or not p.downs or p.fall_sent or p.water_sent or p.drop < self.cfg["fall_drop"]:
+            return
+        pond = self.by_the_pond(p)              # they could roll into the water, so wait less
+        if t - p.down_since >= self.cfg["down_seconds_pond" if pond else "down_seconds"]:
+            p.fall_sent = True
+            self.emit(out, Event("person_fall_pond" if pond else "person_fall", "urgent", t, p.box, {"down_seconds": round(t - p.down_since, 1), "drop": round(p.drop, 2)}))
+
+    def _missing(self, out, t, p):
+        """Pose models often lose a person who lies down or goes under, so a lost person still counts,
+        even when they were seen lying only once."""
+        self._check_down(out, t, p)
+        gone = t - p.seen
+        close = abs(self.depth(*p.feet)) < EDGE
+        if 0.3 < gone < 2 and close and not p.water_sent and abs(self.last_splash - p.seen) < 1.5:
+            p.water_sent = True
+            self.emit(out, Event("person_in_water", "urgent", t, p.box, {"lost_at_edge": True}))
+
+    # ---- animals and objects
+    def on_objects(self, t, objects):
+        out = []
+        self.objects = [o for o in objects if o["confidence"] >= self.cfg["object_confidence"]
+                        and o["class_name"] != "person"]
+        self.objects_t = t
+        for o in self.objects:
+            x, y, w, h = o["bbox"]
+            name = o["class_name"]
+            if self.depth(x + w / 2, y + h) <= 0.005:
+                continue
+            first, last = self.swimming.get(name, (t, t))
+            self.swimming[name] = (first if t - last < 2 else t, t)
+            if name not in ANIMALS:
+                continue
+            times = self.hits.setdefault(name, deque(maxlen=3))
+            times.append(t)
+            if len(times) == 3 and t - times[0] < 1.5:
+                self.emit(out, Event("animal_in_water", "normal", t, o["bbox"], {"class": name}))
+        return out
+
+    # ---- motion
+    def on_motion(self, t, blobs, activity):
+        """`activity(x, y, radius)` is the share of moving pixels around a point (Motion.activity)."""
+        out = []
+        self._track(t, blobs)
+        for track in self.tracks:
+            if not track.done:
+                self._judge(t, track)
+        self.tracks = [k for k in self.tracks if t - k.points[-1][0] < 0.35]
+        for entry in list(self.entries):
+            self._settle_entry(out, t, entry, activity)
+        for landing in list(self.landings):
+            self._settle_landing(out, t, landing, activity)
+        return out
+
+    def _track(self, t, blobs):
+        reach = 0.12 * self.w
+        free = [k for k in self.tracks if k.points[-1][0] < t]
+        pairs = []
+        for i, b in enumerate(blobs):
+            x, y = b.x + b.w / 2, b.y + b.h
+            for k in free:
+                t0, x0, y0, _ = k.points[-1]
+                if len(k.points) > 1:           # expect it to keep moving the same way
+                    t1, x1, y1, _ = k.points[-2]
+                    f = min((t - t0) / max(t0 - t1, 1e-3), 3)
+                    x0, y0 = x0 + (x0 - x1) * f, y0 + (y0 - y1) * f
+                d = math.hypot(x - x0, y - y0)
+                if d < reach:
+                    pairs.append((d, i, id(k), k))
+        used, taken = set(), set()
+        for _, i, kid, k in sorted(pairs, key=lambda p: p[:3]):
+            if i in used or kid in taken:
+                continue
+            used.add(i)
+            taken.add(kid)
+            b = blobs[i]
+            self._extend(k, t, b)
+        if len(blobs) < 80:                     # rain or glare: too many to be meaningful
+            for i, b in enumerate(blobs):
+                if i not in used:
+                    k = Track(deque(maxlen=25), self.depth(b.x + b.w / 2, b.y + b.h), length=0)
+                    self._extend(k, t, b)
+                    self.tracks.append(k)
+
+    def _extend(self, track, t, b):
+        x, y = b.x + b.w / 2, b.y + b.h
+        track.points.append((t, x, y, b.area))
+        track.length += 1
+        if self.depth(x, y) < -0.01:
+            track.outside.append(b.area)
+
+    def _judge(self, t, track):
+        pts = track.points
+        if track.length < 3:
+            return
+        recent = [p for p in pts if p[0] >= pts[-1][0] - 0.25]
+        span = recent[-1][0] - recent[0][0]
+        if span <= 0:
+            return
+        vx, vy = (recent[-1][1] - recent[0][1]) / span, (recent[-1][2] - recent[0][2]) / span
+        moving = math.hypot(vx, vy) / self.w >= self.cfg["min_speed"]
+        track.fast |= moving
+        _, x, y, _ = pts[-1]
+        lost = t - pts[-1][0] > 0.1             # vanished: look a little ahead along its path
+        ahead = (x + vx * 0.1, y + vy * 0.1) if lost else (x, y)
+
+        if track.began < -0.01:
+            if moving and len(track.outside) >= 2 and self.depth(*ahead) > 0.005:
+                track.done = True
+                already = {n for n, (first, last) in self.swimming.items() if t - last < 2 and t - first > 0.8}
+                self.entries.append(Entry(t, *ahead, float(np.median(track.outside)), already=already))
+        # Left the water fast, then vanished or came to rest (perhaps flapping) anywhere outside it, the rim included.
+        elif track.began > 0.005 and track.fast and (lost or not moving) and self.depth(x, y) < -0.004:
+            track.done = True
+            self.landings.append(Landing(t, x, y))
+
+    def _person_at(self, t, x, y):
+        return any(t - p.seen < 0.8 and near(p.box, x, y) for p in self.people)
+
+    def _objects_at(self, t, x, y, inside=False):
+        """Classes seen at a point; with `inside`, only those in the water, looking further around it."""
+        if t - self.objects_t > 0.8:
+            return []
+        found = []
+        for o in self.objects:
+            bx, by, bw, bh = o["bbox"]
+            if inside:
+                hit = self.depth(bx + bw / 2, by + bh) > 0 and math.hypot(bx + bw / 2 - x, by + bh / 2 - y) < 0.18 * self.w
+            else:
+                hit = near(o["bbox"], x, y, 0.5)
+            if hit:
+                found.append(o["class_name"])
+        return found
+
+    def _settle_entry(self, out, t, e, activity):
+        e.splash = max(e.splash, activity(e.x, e.y, EDGE * self.w))
+        if e.splash >= self.cfg["splash"]:
+            self.last_splash = t
+        for name in self._objects_at(t, e.x, e.y, inside=True):
+            if name in ANIMALS and name not in e.already:
+                e.animal = name
+            elif name not in ANIMALS and name not in e.already:
+                e.thing = name
+        if t - e.t < 0.8:                       # give recognition a moment to name it
+            return
+        self.entries.remove(e)
+        share = e.area / (self.w * self.h)
+        if e.splash < self.cfg["splash"] or share < self.cfg["small_area"] or self._person_at(t, e.x, e.y):
+            return
+        r = EDGE * self.w
+        box = [e.x - r, e.y - r, 2 * r, 2 * r]
+        if e.animal:
+            self.emit(out, Event("animal_in_water", "normal", t, box, {"class": e.animal}))
+        elif e.thing:
+            self.emit(out, Event("object_in_water", "normal", t, box, {"class": e.thing}))
+        elif share >= self.cfg["large_area"]:   # large and unknown: treat it as a person
+            if t - self.last.get("person_in_water", -1e9) > self.cfg["cooldown_seconds"]:
+                self.emit(out, Event("unknown_in_water", "urgent", t, box, {"area": round(share, 4)}))
+        else:
+            self.emit(out, Event("object_in_water", "normal", t, box, {"area": round(share, 4)}))
+
+    def _settle_landing(self, out, t, k, activity):
+        r = EDGE * self.w
+        if self._person_at(t, k.x, k.y) or ANIMALS & set(self._objects_at(t, k.x, k.y)):
+            self.landings.remove(k)
+            return
+        k.frames += 1
+        k.present += activity(k.x, k.y, r) > 0.01
+        if t - k.t < self.cfg["fish_out_seconds"]:
+            return
+        self.landings.remove(k)
+        if k.present >= 0.7 * k.frames and activity(k.x, k.y, r) > 0.01:
+            self.emit(out, Event("fish_out", "normal", t, [k.x - r, k.y - r, 2 * r, 2 * r]))

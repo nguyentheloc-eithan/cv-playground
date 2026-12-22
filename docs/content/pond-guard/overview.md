@@ -2,7 +2,7 @@
 
 Pond Guard is a research project: can one ordinary IP camera and one small computer call for help fast enough when something goes wrong at a garden pond?
 
-**Status:** planning. No camera is installed and no code or results exist yet. Every threshold and target in these pages is a proposal to be tested.
+**Status:** first version of the app and backend runs on a demo video ([how to run it](../../../apps/pond-guard/README.md)). Videos can be uploaded on its website and are judged exactly like the camera. No camera is installed, and the only results so far are for [falls on a public indoor dataset](training-and-evaluation.md#results-so-far). Every threshold and target in these pages is a proposal to be tested.
 
 ## What it detects
 
@@ -11,10 +11,10 @@ Pond Guard is a research project: can one ordinary IP camera and one small compu
 | Person falls | Slips on the bank and stays down | Urgent |
 | Person enters the water | Falls in, or walks in outside maintenance mode | Urgent, sent at once |
 | Animal enters the water | Cat, dog, bird | Normal alert. Urgent if the class is uncertain |
-| Object enters the water | Ball, bottle, branch | Large and unidentified: urgent. Small: normal alert. Leaf: log only |
-| Fish leaves the pond | Jumps out and stays on the bank | Normal alert, repeated quickly |
+| Object enters the water | Ball, bottle, branch | Large and unidentified: urgent. Small: normal alert. Leaf: ignored |
+| Fish leaves the pond | Jumps out, even if it is still on the rim | Normal alert, repeated quickly |
 
-A fish that jumps and lands back in the water is logged, not alerted.
+A fish that jumps and lands back in the water does not raise an alert.
 
 ## Safety position
 

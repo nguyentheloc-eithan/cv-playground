@@ -2,11 +2,12 @@
   "title": "CV Playground",
   "spaces": [
     {
-      "id": "pond-guard", "kind": "Projects", "title": "Pond Guard", "status": "Planning",
+      "id": "pond-guard", "kind": "Projects", "title": "Pond Guard", "status": "First version",
       "summary": "One camera that calls for help when a person falls, a fish jumps out, or anything falls into the pond.",
       "groups": [
         { "title": "Start here", "pages": {
           "Overview": "content/pond-guard/overview.md",
+          "Run Pond Guard": "../apps/pond-guard/README.md",
           "Roadmap": "content/pond-guard/roadmap.md" } },
         { "title": "Research", "pages": {
           "Research review": "content/pond-guard/research.md",
@@ -70,6 +71,11 @@
         "Training guide": "../cores/object-detection/TRAINING.md",
         "Dataset sources": "../cores/object-detection/datasets/SOURCES.md",
         "Model choice": "../cores/object-detection/models/benchmarks/README.md" } } ]
+    },
+    {
+      "id": "pose-estimation", "kind": "Cores", "title": "Pose estimation", "status": "Working",
+      "summary": "Image in, people with 17 body points out.",
+      "groups": [ { "pages": { "Overview": "../cores/pose-estimation/README.md" } } ]
     },
     {
       "id": "document-analysis", "kind": "Cores", "title": "Document analysis", "status": "Planned",

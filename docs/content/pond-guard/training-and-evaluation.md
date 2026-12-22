@@ -33,6 +33,25 @@ YOLO26s-pose scores 62.9 mAP on COCO with 10.4 M parameters ([Ultralytics](https
 
 Fine-tuning on pond classes replaces the 80 COCO classes. List every class still needed in `pond.yaml` and label it, or keep the COCO model running beside the new one.
 
+## Results so far
+
+**22 December 2026, experiment A: fall rule on UR Fall Detection, camera 0.** Pretrained `yolo26s-pose`, no training.
+[The dataset](https://fenix.ur.edu.pl/~mkepski/ds/uf.html) has 30 staged falls and 40 daily activities, indoors.
+Odd-numbered clips were used to change the rule, even-numbered clips to score it once.
+Three even clips (fall-10, fall-20, adl-10) had been looked at before the rule changed, so they are left out of the score.
+
+| Version | Falls caught, odd | False alarms, odd | Falls caught, even | False alarms, even |
+|---|---|---|---|---|
+| First rule: torso flat for 3 s | 12 of 15 | 4 of 20 | not scored | not scored |
+| Hips must drop at least 0.2 body heights within 1 s; one look at the fallen person is enough | 15 of 15 | 2 of 20 | **12 of 13** | **3 of 19** |
+
+- With the 1 s wait used on the bank, the same clips give 12 of 13 and 3 of 19 again, and one more false alarm (3 of 20)
+  on the odd clips.
+- The misses of the first rule came from the pose model losing people once they lay on the floor.
+- Clips end soon after the fall, so the last picture was held for 4 s to let the 3 s wait finish.
+- 12 of 13 supports only "at least 68%" with 95% confidence. The set is indoors, at eye level, with few actors. It says
+  nothing yet about a raised camera over a pond, night, or falls away from the camera.
+
 ## Metrics
 
 | Metric | Definition |

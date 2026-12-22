@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Pond Guard</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+<header>
+  <strong>Pond Guard</strong>
+  <span id="engines" role="status"></span>
+</header>
+<div id="shell" hidden>
+  <nav aria-label="Nguồn hình">
+    <button id="pick" class="primary" type="button">Tải video lên</button>
+    <input id="file" type="file" accept="video/*,.mkv" hidden>
+    <div id="sources"></div>
+  </nav>
+  <main id="main"></main>
+</div>
+<form id="login" hidden>
+  <h1>Đăng nhập</h1>
+  <p>Token hiện ra khi bạn chạy <code>run.sh</code>.</p>
+  <label for="token">Token</label>
+  <input id="token" type="password" autocomplete="current-password" required>
+  <p id="login-error" class="error" role="alert"></p>
+  <button class="primary">Vào</button>
+</form>
+<div id="toast" role="alert" hidden></div>
+<script src="/web/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+import 'package:flutter/material.dart';
+
+import 'api.dart';
+
+const _events = <String, (String, IconData)>{
+  'person_fall': ('Có người té ngã', Icons.personal_injury),
+  'person_fall_pond': ('Có người té gần mép ao', Icons.personal_injury),
+  'person_in_water': ('Có người rơi xuống ao', Icons.pool),
+  'unknown_in_water': ('Vật lớn rơi xuống ao, có thể là người', Icons.warning_rounded),
+  'animal_in_water': ('Động vật rơi xuống ao', Icons.pets),
+  'object_in_water': ('Có vật rơi xuống ao', Icons.water_drop),
+  'fish_out': ('Cá nhảy ra ngoài', Icons.set_meal),
+  'camera_offline': ('Mất kết nối camera', Icons.videocam_off),
+  'camera_frozen': ('Hình camera bị đứng', Icons.videocam_off),
+  'camera_covered': ('Camera bị che hoặc quá tối', Icons.visibility_off),
+  'engine_offline': ('Bộ nhận diện không chạy', Icons.memory),
+  'test': ('Báo động thử', Icons.notifications_active),
+};
+
+const _classes = {'bird': 'chim', 'cat': 'mèo', 'dog': 'chó', 'sports ball': 'bóng', 'bottle': 'chai'};
+
+String eventTitle(PondEvent e) {
+  final title = _events[e.type]?.$1 ?? e.type;
+  return e.objectClass == null ? title : '$title (${_classes[e.objectClass] ?? e.objectClass})';
+}
+
+IconData eventIcon(PondEvent e) => _events[e.type]?.$2 ?? Icons.info;
+
+String problemText(String problem) => _events[problem]?.$1 ?? problem;
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+String clock(DateTime t) {
+  final now = DateTime.now();
+  final time = '${_two(t.hour)}:${_two(t.minute)}:${_two(t.second)}';
+  final today = t.year == now.year && t.month == now.month && t.day == now.day;
+  return today ? 'Hôm nay $time' : '${_two(t.day)}/${_two(t.month)}/${t.year} $time';
+}

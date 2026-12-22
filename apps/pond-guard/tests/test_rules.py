@@ -1,0 +1,219 @@
+"""Rules with made-up detections: exact times, no camera, no models. Frame 1000x600, pond in the middle."""
+import pytest
+
+from pond_guard.config import ConfigFile
+from pond_guard.rules import Rules
+from pond_guard.motion import Blob
+
+W, H = 1000, 600
+ZONES = {"water": [[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7]], "bank": [[0.1, 0.1], [0.9, 0.1], [0.9, 0.95], [0.1, 0.95]]}
+
+
+@pytest.fixture
+def rules(tmp_path):
+    return Rules(ConfigFile(tmp_path / "config.json").data["rules"], ZONES, W, H)
+
+
+def person(x, feet_y, posture="up"):
+    """Standing 60x180, sitting 90x110 or lying 180x60, with matching shoulders, hips and ankles."""
+    w, h = {"up": (60, 180), "sit": (90, 110), "flat": (180, 60)}[posture]
+    x0, y0 = x - w / 2, feet_y - h
+    points = [[0, 0, 0]] * 17
+    if posture == "flat":
+        spots = {5: (x0 + 40, feet_y - 30), 11: (x0 + 100, feet_y - 30), 15: (x0 + 170, feet_y - 20)}
+    else:
+        spots = {5: (x, y0 + h * 0.2), 11: (x, y0 + h * 0.55), 15: (x, feet_y - 4)}
+    for i, (px, py) in spots.items():
+        points[i] = points[i + 1] = [px, py, 0.9]
+    return {"bbox": [x0, y0, w, h], "confidence": 0.9, "keypoints": points}
+
+
+def play(rules, script, step=0.15):
+    """script: (from, to, function of time -> people)."""
+    out, t = [], script[0][0]
+    while t <= script[-1][1]:
+        people = next(f for a, b, f in script if a <= t <= b)(t)
+        out += rules.on_people(t, people)
+        t = round(t + step, 3)
+    return out
+
+
+def types(events):
+    return [e.type for e in events]
+
+
+def test_fall_alerts_once_after_three_seconds(rules):
+    events = play(rules, [(0, 2, lambda t: [person(-150, 400)]), (2, 9, lambda t: [person(-130, 400, "flat")])])
+    assert types(events) == ["person_fall"]
+    assert 5 <= events[0].t <= 5.6 and events[0].level == "urgent"
+
+
+def test_fall_counts_even_if_the_model_loses_the_person(rules):
+    events = play(rules, [(0, 2, lambda t: [person(-150, 400)]), (2, 2.6, lambda t: [person(-130, 400, "flat")]),
+                          (2.6, 8, lambda t: [])])
+    assert types(events) == ["person_fall"]
+
+
+def test_one_look_at_the_fallen_person_is_enough(rules):
+    events = play(rules, [(0, 2, lambda t: [person(-150, 400)]), (2, 2.1, lambda t: [person(-130, 400, "flat")]),
+                          (2.1, 8, lambda t: [])])
+    assert types(events) == ["person_fall"]
+
+
+def test_leaning_back_without_the_hips_dropping_is_not_a_fall(rules):
+    lying = person(150, 330, "flat")                    # hips stay at the height they had when standing
+    assert play(rules, [(0, 2, lambda t: [person(-150, 400)]), (2, 9, lambda t: [lying])]) == []
+
+
+def test_getting_up_cancels(rules):
+    assert play(rules, [(0, 2, lambda t: [person(-150, 400)]), (2, 3.5, lambda t: [person(150, 400, "flat")]),
+                        (3.5, 9, lambda t: [person(-150, 400)])]) == []
+
+
+def test_sitting_down_is_not_a_fall(rules):
+    assert play(rules, [(0, 2, lambda t: [person(-150, 400)]), (2, 9, lambda t: [person(150, 400, "sit")])]) == []
+
+
+def test_lying_down_slowly_is_not_a_fall(rules):
+    assert play(rules, [(0, 2, lambda t: [person(-150, 400)]), (2, 5, lambda t: [person(150, 400, "sit")]),
+                        (5, 12, lambda t: [person(150, 400, "flat")])]) == []
+
+
+def test_person_entering_water_alerts_at_once(rules):
+    events = play(rules, [(0, 4, lambda t: [person(200 + 60 * t, 400)])])       # edge at x=300, t=1.67
+    assert types(events) == ["person_in_water"]
+    assert events[0].t < 2.2 and events[0].level == "urgent"
+
+
+def test_fall_on_the_bank_is_its_own_event_and_faster(rules):
+    events = play(rules, [(0, 2, lambda t: [person(150, 500)]), (2, 9, lambda t: [person(170, 500, "flat")])])
+    assert types(events) == ["person_fall_pond"]
+    assert 3 <= events[0].t <= 3.6 and events[0].level == "urgent"
+
+
+def test_fall_on_the_bank_then_into_the_water_alerts_twice(rules):
+    events = play(rules, [(0, 2, lambda t: [person(200, 500)]), (2, 4, lambda t: [person(220, 500, "flat")]),
+                          (4, 6, lambda t: [person(400, 400, "flat")])])
+    assert types(events) == ["person_fall_pond", "person_in_water"]
+
+
+def test_falling_in_head_first_with_the_feet_on_the_bank(rules):
+    lying = person(700, 400, "flat")                    # shoulders and hips over the water, ankles past the edge
+    lying["keypoints"][5] = lying["keypoints"][6] = [600, 370, 0.9]
+    lying["keypoints"][11] = lying["keypoints"][12] = [670, 370, 0.9]
+    events = play(rules, [(0, 2, lambda t: [person(740, 400)]), (2, 6, lambda t: [lying])])
+    assert types(events) == ["person_in_water"]
+
+
+def test_dog_and_ball_on_the_bank_are_ignored(rules):
+    seen = [{"class_name": n, "confidence": 0.9, "bbox": [200, 400, 60, 40]} for n in ("dog", "sports ball")]
+    assert [e for i in range(40) for e in rules.on_objects(i * 0.15, seen)] == []
+
+
+def test_standing_at_the_near_edge_is_dry(rules):
+    assert play(rules, [(0, 5, lambda t: [person(500, 440)])]) == []            # body over the water, feet on the bank
+
+
+def test_person_lost_at_the_edge_with_a_splash(rules):
+    out = play(rules, [(0, 1, lambda t: [person(280, 400)])])
+    rules.last_splash = 1.1
+    out += play(rules, [(1.1, 2, lambda t: [])])
+    assert types(out) == ["person_in_water"]
+
+
+def test_maintenance_silences_water_but_not_falls(rules):
+    rules.maintenance_until = 100
+    assert play(rules, [(0, 4, lambda t: [person(200 + 60 * t, 400)])]) == []
+    events = play(rules, [(20, 22, lambda t: [person(-150, 400)]), (22, 27, lambda t: [person(-130, 400, "flat")])])
+    assert types(events) == ["person_fall"]
+
+
+def fly(rules, path, until, size=30, activity=0.5, people=None, objects=None):
+    """Move one blob along path(t) -> (x, y) or None, at 25 frames per second."""
+    out = []
+    for n in range(int(until * 25)):
+        t = n / 25
+        spot = path(t)
+        blobs = [Blob(spot[0] - size / 2, spot[1] - size, size, size, size * size * 0.8)] if spot else []
+        if n % 4 == 0:
+            if people is not None:
+                out += rules.on_people(t, people)
+            if objects is not None:
+                out += rules.on_objects(t, objects(t))
+        level = activity(t) if callable(activity) else activity
+        out += rules.on_motion(t, blobs, lambda x, y, r: level)
+    return out
+
+
+def into(t):
+    return (150 + 500 * t, 250 + 150 * t) if t < 0.6 else None                  # reaches the water at t=0.3
+
+
+def test_small_object_is_a_normal_alert(rules):
+    events = fly(rules, into, 2)
+    assert types(events) == ["object_in_water"] and events[0].level == "normal"
+
+
+def test_large_unknown_object_is_urgent(rules):
+    events = fly(rules, into, 2, size=90)
+    assert types(events) == ["unknown_in_water"] and events[0].level == "urgent"
+
+
+def test_no_splash_no_alert(rules):
+    assert fly(rules, into, 2, activity=0.02) == []
+
+
+def test_slow_leaf_is_ignored(rules):
+    assert fly(rules, lambda t: (200 + 60 * t, 300), 5, size=16) == []
+
+
+def test_named_animal_is_a_normal_alert(rules):
+    def cat(t):
+        x, y = into(min(t, 0.59))
+        return [{"bbox": [x - 40, y - 50, 80, 50], "confidence": 0.8, "class_name": "cat"}]
+    events = fly(rules, into, 2, size=90, objects=cat)
+    assert types(events) == ["animal_in_water"] and events[0].level == "normal"
+
+
+def test_a_duck_already_swimming_does_not_hide_an_unknown_object(rules):
+    duck = {"bbox": [340, 320, 50, 40], "confidence": 0.8, "class_name": "bird"}
+    assert "unknown_in_water" in types(fly(rules, lambda t: into(t - 2) if t >= 2 else None, 4, size=90, objects=lambda t: [duck]))
+
+
+def test_movement_of_a_person_on_the_bank_is_not_an_object(rules):
+    big = {"bbox": [280, 250, 160, 200], "confidence": 0.9, "keypoints": [[0, 0, 0]] * 17}
+    assert "object_in_water" not in types(fly(rules, into, 2, people=[big]))
+
+
+def out_of_water(t):
+    return (600 + 500 * t, 350) if t < 0.36 else None                           # leaves at t=0.2, lands at x=780
+
+
+def test_fish_left_on_the_bank(rules):
+    events = fly(rules, out_of_water, 7, size=20, activity=0.05)
+    assert types(events) == ["fish_out"] and events[0].t < 1.2
+
+
+def test_fish_on_the_rim_counts(rules):
+    path = lambda t: (600 + 500 * t, 350) if t < 0.22 else (708, 350)           # 8 px past the edge
+    assert types(fly(rules, path, 3, size=20, activity=0.05)) == ["fish_out"]
+
+
+def test_fish_beyond_the_bank_zone_counts(rules):
+    path = lambda t: (600 + 700 * t, 350) if t < 0.5 else (950, 350)
+    assert types(fly(rules, path, 3, size=20, activity=0.05)) == ["fish_out"]
+
+
+def test_fish_jumping_over_the_edge_and_back_is_ignored(rules):
+    path = lambda t: (600 + 500 * t, 350) if t < 0.3 else (750 - 500 * (t - 0.3), 350) if t < 0.6 else None
+    assert fly(rules, path, 3, size=20, activity=lambda t: 0.05 if t < 0.5 else 0) == []
+
+
+def test_fish_flapping_where_it_landed(rules):
+    def path(t):
+        return (600 + 500 * t, 350) if t < 0.36 else (780 + 4 * (int(t * 25) % 2), 350)
+    assert types(fly(rules, path, 7, size=20, activity=0.05)) == ["fish_out"]
+
+
+def test_nothing_left_on_the_bank(rules):
+    assert fly(rules, out_of_water, 7, size=20, activity=lambda t: 0.05 if t < 0.5 else 0) == []

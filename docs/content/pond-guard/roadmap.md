@@ -33,6 +33,8 @@ Six phases. A phase ends when its gate is met, not on a date. Only the recording
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-22 | Backend in Python with Flask; app in Flutter | Owner's choice; Python has the video and model libraries |
+| 2026-12-22 | All camera settings in one `config.json`; the app sees video only through the backend | One place to set up, and the camera password stays off the phones |
 | 2026-12-22 | "Things falling into the water" covers people, animals and objects | Owner's definition |
 | 2026-12-22 | Large unknown objects are urgent | Missing a child costs far more than a false alarm |
 | 2026-12-22 | People events are built first | Life safety |

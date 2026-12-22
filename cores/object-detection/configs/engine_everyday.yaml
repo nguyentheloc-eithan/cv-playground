@@ -1,0 +1,13 @@
+# Second instance of the detection service: everyday objects and animals (80 COCO classes), used by Pond Guard.
+#   ./build/release/uavsd_detection_service --config configs/engine_everyday.yaml --device coreml
+# Model: training/export_onnx.py --config configs/export_everyday.yaml
+service:
+  host: 127.0.0.1
+  port: 8301
+engine: yolo
+weights: models/exports/yolo26s-coco-640.onnx
+imgsz: 640
+conf_threshold: 0.25
+iou_threshold: 0.7
+device: cpu
+output_format: auto

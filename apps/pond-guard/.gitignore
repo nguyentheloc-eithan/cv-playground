@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# Holds the camera password and the access token
+config.json
+data/
+logs/

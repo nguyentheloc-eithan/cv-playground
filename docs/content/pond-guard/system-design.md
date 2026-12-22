@@ -1,6 +1,6 @@
 # System design
 
-Planned design. Nothing here is built yet.
+The first version follows this design. Parts marked *later* are not built yet.
 
 ## Idea: detect motion first, name the object second
 
@@ -9,6 +9,7 @@ A falling object is blurred and visible for only a few frames, so a detector can
 ```mermaid
 flowchart LR
   C[IP camera] -->|RTSP, 25 fps| I[Ingest and clip buffer]
+  V[Uploaded video] -->|website| I
   I -->|every frame| M[Motion branch<br/>MOG2, tracking, splash]
   I -->|5-8 fps| P[Pose core<br/>people, 17 keypoints]
   I -->|5-8 fps| O[Object core<br/>animals, objects]
@@ -23,15 +24,15 @@ flowchart LR
 
 | Part | Folder | Port | Status |
 |---|---|---|---|
-| App: ingest, motion, rules, alerts, web | `apps/pond-guard` (Python, FastAPI) | 8320 | to build |
-| Pose engine | `cores/pose-estimation` (Python) | 8500 | to build |
-| Object engine | `cores/object-detection`, second instance with a COCO config | 8301 | existing code, new config |
+| App: ingest, motion, rules, alerts, web | `apps/pond-guard` (Python, Flask) and `clients/mobile` (Flutter) | 8320 | first version |
+| Pose engine | `cores/pose-estimation` (Python, Flask) | 8500 | first version |
+| Object engine | `cores/object-detection`, second instance with a COCO config | 8301 | running |
 
-The object service already accepts `--config` and `--port`, so a second instance should need only an ONNX export of `yolo26s.pt` and a config file. This must be confirmed by running it. The app reaches both cores over HTTP and never loads their models, as [Conventions](../../CONVENTIONS.md) requires. The RTSP helper in Solavis is a useful reference, but apps do not import from each other, so the needed part is copied.
+The second object instance needed no code change: only an ONNX export of `yolo26s.pt` and `configs/engine_everyday.yaml`. The app reaches both cores over HTTP and never loads their models, as [Conventions](../../CONVENTIONS.md) requires. The RTSP helper in Solavis is a useful reference, but apps do not import from each other, so the needed part is copied.
 
 ## Zones
 
-The owner draws two polygons once: **water** and **bank**. Every rule uses them. If the camera moves, the zones are wrong, so the app compares the view with a reference image and reports a shift.
+The owner draws two polygons once: **water** and **bank**. Every rule uses them. If the camera moves, the zones are wrong, so they must be drawn again. *Later:* the app compares the view with a reference image and reports a shift.
 
 ## Event rules
 
@@ -39,11 +40,11 @@ Starting values, all kept in configuration.
 
 | Event | Rule | Common confusion |
 |---|---|---|
-| Person falls | Torso goes from upright to flat in about 1 s with a fast hip drop, then stays down for 3 s | Sitting, bending to feed fish, gardening |
+| Person falls | Torso goes from upright to flat in about 1 s with a fast hip drop, then stays down for 3 s, or 1 s inside the bank zone (reported as a fall by the pond) | Sitting, bending to feed fish, gardening |
 | Person in water | Feet cross the edge into the water, or the track ends at the edge with a splash. No waiting time | Pond cleaning, a person hidden by a plant |
 | Animal in water | Stable animal class and a path into the water | A crawling child, frogs, birds drinking |
 | Object in water | Path starts outside the water and ends in it with a splash | Leaves, rain, glare, fish activity |
-| Fish out | Path starts in the water, ends on the bank, still there after 5 s | Fish landing back in, frogs |
+| Fish out | Path starts in the water, ends anywhere outside it, rim included, still there after 0.5 s | Fish landing back in, frogs |
 
 **Uncertain means urgent.** A large object entering the water without a stable class is treated as a person.
 
@@ -55,8 +56,8 @@ stateDiagram-v2
   Upright --> Falling: fast hip drop
   Falling --> Down: torso flat
   Falling --> Upright: recovers
-  Down --> Upright: gets up within 3 s
-  Down --> FallAlert: down for 3 s
+  Down --> Upright: gets up in time
+  Down --> FallAlert: down for 3 s, or 1 s on the bank
   Upright --> WaterAlert: enters water
   Falling --> WaterAlert: enters water
   Down --> WaterAlert: enters water
@@ -65,8 +66,8 @@ stateDiagram-v2
 ## Alerts
 
 - **Urgent:** everyone on the list at once, repeated every 20 s until someone presses "I am going", plus a siren at home because phones may be muted or offline.
-- **Normal:** one message with a clip. A fish out of the water is repeated.
-- **Log only:** visible in the web app.
+- **Normal:** one message with a clip. *Later:* repeat for a fish out of the water.
+- **Ignored:** slow or tiny things such as leaves. *Later:* a log of fish that jump and land back in.
 
 Telegram is the first channel because it is quick to build. It needs internet access, and clips sent through it leave the home network; the owner must accept that or choose text-only alerts.
 
@@ -74,18 +75,18 @@ Telegram is the first channel because it is quick to build. It needs internet ac
 
 ## Failure must be loud
 
-The app reports a lost stream, a covered or frozen image, a stopped core and a moved camera. A heartbeat checked from **outside** the main computer detects a power or network failure, since a dead computer cannot report itself.
+The app reports a lost stream, a covered or frozen image, and a stopped core. *Later:* a moved camera. A heartbeat checked from **outside** the main computer detects a power or network failure, since a dead computer cannot report itself.
 
 ## Stored data
 
-| Record | Main fields |
+| Kept | Where |
 |---|---|
-| `event` | id, type, level, start and alert time, zones, model versions, rule values |
-| `clip` | event id, 10 s before and 10 s after, expiry |
-| `review` | event id, correct or false, corrected type, reviewer |
-| `delivery` | event id, recipient, sent, accepted |
+| Event: type, level, time, details, who accepted it, correct or false | SQLite, `data/events.db` |
+| Snapshot and clip, 10 s before and 10 s after | files beside it |
 
-Ordinary video is deleted after 7 days. Storing model versions and rule values with each event makes every result reproducible.
+*Later:* model versions and rule values with every event, so results can be reproduced.
+
+Ordinary video is never saved. Clips nobody has reviewed are deleted after 7 days; reviewed clips are kept as training data.
 
 ## Camera
 

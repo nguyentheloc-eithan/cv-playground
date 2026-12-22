@@ -1,0 +1,99 @@
+# Pond Guard
+
+Watches a garden pond through one IP camera and raises an alarm when a person falls, or when a person, animal or object
+goes into the water, or a fish ends up on the bank. Research and design: [docs](../../docs/content/pond-guard/overview.md).
+
+> A second layer of protection only. It can miss an accident. Keep the fence or cover, and keep watching children.
+
+```
+uploaded video --website--+
+                          +--> backend (Flask, 8320) --HTTP--> pose engine (8500), object engine (8301)
+IP camera ------RTSP------+         |
+                                    +--> website, Flutter app, Telegram, siren
+```
+A video and the camera go through the same engines, motion detection and rules. Only the source of the frames differs.
+
+## Run
+```bash
+cd apps/pond-guard
+./setup.sh            # once: installs everything
+./run.sh              # start; works without a camera
+./run.sh check        # with a camera: test config.json and the stream; saves data/check.jpg
+./run.sh --demo       # play a drawn video as if it were the camera
+```
+It prints a link to the **website**, and the **address** and **token** for the app (phone on the same network).
+
+## Website: test with a video
+Open the printed link, upload an MP4 or MOV, draw the water and bank for that video, press **Phân tích**. The result is
+the video with everything that was recognised drawn on it, and a list of events to jump to. Nothing here raises an alarm.
+Videos are kept in `data/videos/` until you delete them on the website.
+
+Put the phone on something fixed, high up and looking down. A hand-held video gives wrong results, because motion
+detection needs a still background. Never act out a fall into water; use a mannequin or objects.
+
+## When the camera arrives
+Set `camera.source` to `rtsp` and fill in `host`, `path`, `username` and `password`, then `./run.sh check`.
+
+## App (`clients/mobile`, Flutter: iPhone, Android, macOS)
+```bash
+cd clients/mobile
+flutter run --release -d macos                   # on this Mac
+flutter run --release                            # on a phone connected by cable
+flutter build apk --release                      # Android file to install by hand
+```
+iPhone: copy `ios/Signing.example.xcconfig` to `ios/Signing.local.xcconfig` and set your team. With a free Apple account
+the app must be installed again every 7 days.
+
+First thing to do in the app: **Vẽ vùng ao**. Every rule depends on the water and bank outlines.
+
+The app rings only while it is open. When it is closed or the phone is locked, only Telegram and the siren reach you.
+
+## config.json
+Created on the first start from `config.example.json`, readable only by you and ignored by Git. Changes apply within two
+seconds, except `server`, which needs a restart. A mistake is named in the app and the last good settings stay in use.
+
+| Setting | Meaning |
+|---|---|
+| `camera.source` | `none`, `rtsp`, or `file` to play the video in `camera.file` |
+| `camera.host`, `port`, `path` | Where the stream is. The path depends on the brand, see below |
+| `camera.username`, `password` | Typed as they are; special characters are handled |
+| `camera.url` | A complete `rtsp://` address. Used instead of the fields above when set |
+| `camera.transport` | `tcp` (reliable) or `udp` |
+| `live.*` | Frame rate, width and quality of the picture sent to the app |
+| `zones.water`, `zones.bank` | Outlines, 0 to 1 from the top left. Easier to draw in the app |
+| `engines.*` | Engine addresses, and how many frames per second they get |
+| `rules.down_seconds`, `down_seconds_pond` | How long someone must be down before it is reported: anywhere, and on the bank |
+| `rules.fish_out_seconds` | How long before a stranded fish is reported |
+| `rules.fall_drop` | How far the hips must drop within a second, in body heights, to count as a fall |
+| `rules.min_speed` | Slower things are ignored (frame widths per second) |
+| `rules.small_area`, `large_area` | Smaller is ignored; larger and unknown is urgent (share of the picture) |
+| `uploads.*` | Largest and longest video the website accepts |
+| `clips.*` | Seconds kept around an event, and days before unreviewed clips are deleted |
+| `alerts.telegram` | `enabled`, `bot_token` from @BotFather, `chat_ids`. Photos leave the home network unless `send_photo` is false |
+| `alerts.siren_command` | Run on every urgent alert, for example `["afplay", "/System/Library/Sounds/Sosumi.aiff"]` |
+| `alerts.heartbeat_url` | Called every minute while all is well, so an outside service can notice a dead computer |
+
+Common stream paths (check your camera's manual):
+
+| Brand | Path |
+|---|---|
+| Hikvision | `/Streaming/Channels/101` |
+| Dahua, Imou | `/cam/realmonitor?channel=1&subtype=0` |
+| TP-Link Tapo | `/stream1` |
+| Reolink | `/h264Preview_01_main` |
+
+## Security
+Every API call needs the token; the website keeps it in a cookie that scripts cannot read. Traffic is plain HTTP, so use it only inside the home network and do not open port 8320 to
+the internet. The camera password stays in `config.json` and is never sent to the app.
+
+## Tests
+```bash
+.venv/bin/python -m pytest                       # rules, config, API
+(cd clients/mobile && flutter test)
+```
+
+## Status
+First version. Falls were measured on a public indoor dataset: 12 of 13 caught, 3 false alarms in 19 daily-activity clips
+([details](../../docs/content/pond-guard/training-and-evaluation.md#results-so-far)). Objects and fish were tested only on
+the drawn demo video. **Not yet tested with a real camera, a real RTSP stream or real footage of a pond.**
+A fish that lands back in the water is not logged yet.

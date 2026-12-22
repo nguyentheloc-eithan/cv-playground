@@ -1,0 +1,91 @@
+"""Shared by the live camera and uploaded videos, so both are judged in exactly the same way."""
+from concurrent.futures import ThreadPoolExecutor
+
+import cv2
+import numpy as np
+import requests
+
+RED, WHITE, BLUE = (40, 60, 220), (255, 255, 255), (200, 160, 40)
+
+
+def fit(frame, max_width):
+    h, w = frame.shape[:2]
+    if w <= max_width:
+        return frame
+    return cv2.resize(frame, (int(max_width), round(h * max_width / w)), interpolation=cv2.INTER_AREA)
+
+
+def jpeg(frame, quality=80):
+    return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, int(quality)])[1].tobytes()
+
+
+class Engines:
+    """The two AI services. They only ever see single pictures and do not know where a picture came from."""
+
+    def __init__(self, config):
+        self.config = config
+        self.state = {"pose": "starting", "objects": "starting"}
+        self.pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="engine")
+
+    def _ask(self, name, url, body):
+        try:
+            res = requests.post(url, data=body, headers={"Content-Type": "image/jpeg"},
+                                timeout=self.config.data["engines"]["timeout_seconds"])
+            res.raise_for_status()
+            self.state[name] = "ok"
+            return res.json()
+        except (requests.RequestException, ValueError):
+            self.state[name] = "offline"
+            return None
+
+    def look(self, frame, seq=0, t=0.0):
+        """(people, objects) in pixels of `frame`. Either is None when its engine did not answer."""
+        cfg = self.config.data["engines"]
+        small = fit(frame, cfg["max_width"])
+        k = frame.shape[1] / small.shape[1]
+        body = jpeg(small, 85)
+        pose = self.pool.submit(self._ask, "pose", cfg["pose_url"] + "/v1/pose", body)
+        things = self.pool.submit(self._ask, "objects",
+                                  f"{cfg['objects_url']}/v1/detect?frame_index={seq}&timestamp={t:.3f}", body)
+        pose, things = pose.result(), things.result()
+        people = None if pose is None else [
+            {**p, "bbox": [v * k for v in p["bbox"]], "keypoints": [[x * k, y * k, c] for x, y, c in p["keypoints"]]}
+            for p in pose["people"]]
+        objects = None if things is None else [
+            {**o, "bbox": [v * k for v in o["bbox"]]} for o in things["detections"]]
+        return people, objects
+
+    def ping(self):
+        cfg = self.config.data["engines"]
+        for name, url in (("pose", cfg["pose_url"]), ("objects", cfg["objects_url"])):
+            try:
+                self.state[name] = "ok" if requests.get(url + "/healthz", timeout=2).ok else "offline"
+            except requests.RequestException:
+                self.state[name] = "offline"
+
+
+def draw(picture, k, rules, zones, t):
+    """Draw zones, people and objects on `picture`, which is `k` times the size the rules work in."""
+    size = np.array([picture.shape[1], picture.shape[0]])
+    for name, color in (("bank", WHITE), ("water", BLUE)):
+        cv2.polylines(picture, [(np.array(zones[name]) * size).astype(np.int32)], True, color, 1, cv2.LINE_AA)
+    if rules is None:
+        return picture
+    for p in rules.people:
+        if t - p.seen < 0.7:
+            x, y, w, h = (int(v * k) for v in p.box)
+            danger = p.down_since is not None or p.wet > 0
+            cv2.rectangle(picture, (x, y), (x + w, y + h), RED if danger else WHITE, 2)
+    if t - rules.objects_t < 0.7:
+        for o in rules.objects:
+            x, y, w, h = (int(v * k) for v in o["bbox"])
+            cv2.rectangle(picture, (x, y), (x + w, y + h), BLUE, 2)
+            cv2.putText(picture, o["class_name"], (x, max(14, y - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
+    return picture
+
+
+def mark(picture, box, k=1.0):
+    if box:
+        x, y, w, h = (int(v * k) for v in box)
+        cv2.rectangle(picture, (x, y), (x + w, y + h), RED, max(2, picture.shape[1] // 320))
+    return picture

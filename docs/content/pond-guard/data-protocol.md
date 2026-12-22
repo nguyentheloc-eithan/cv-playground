@@ -41,7 +41,7 @@ Record two weeks without staging. This is the source of real false alarms: rain,
 
 | Field | Values |
 |---|---|
-| `event_type` | person_fall, person_in_water, animal_in_water, object_in_water, fish_out, none |
+| `event_type` | person_fall, person_fall_pond, person_in_water, animal_in_water, object_in_water, fish_out, none |
 | `t_start`, `t_contact`, `t_end` | seconds; contact is the first touch of ground or water |
 | `object_class` | person, mannequin, cat, dog, bird, fish, ball, other |
 | `lighting` | day, dusk, night_ir |

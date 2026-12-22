@@ -7,7 +7,8 @@ A core never imports from an app, and cores do not depend on each other.
 | Core | Job | Language | Port | Status |
 |---|---|---|---|---|
 | [face-recognition](face-recognition) | Find faces, turn them into vectors, compare | Python | 8200 | used by `apps/solavis` |
-| [object-detection](object-detection) | Image in, detections out | C++, Python training | 8300 | used by `apps/uav-defense` |
+| [object-detection](object-detection) | Image in, detections out | C++, Python training | 8300 (8301 for everyday objects) | used by `apps/uav-defense`, `apps/pond-guard` |
+| [pose-estimation](pose-estimation) | Image in, people with 17 body points out | Python | 8500 | used by `apps/pond-guard` |
 | [document-analysis](document-analysis) | Read hardware documents, describe how to integrate | not decided | 8400 | planned |
 
 A new core needs a service on its own port, a README with its contract, its own tests, and an owner in `docs/OWNERSHIP.md`.
