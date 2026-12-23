@@ -12,6 +12,7 @@ import numpy as np
 ANIMALS = {"bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe"}
 SHOULDERS, HIPS, ANKLES = (5, 6), (11, 12), (15, 16)
 NEAR = 0.6                  # by the pond: closer to the water than this many standing body heights (about 1 m)
+WINDOW = 1.2                # seconds in which two looks at a person must agree
 EDGE = 0.04                 # "near the edge", and the radius looked at around a point
 POINT = 0.3                 # keypoints below this confidence are ignored
 
@@ -100,6 +101,7 @@ def near(box, x, y, grow=0.15):
 class Rules:
     def __init__(self, cfg, water, width, height):
         self.cfg, self.w, self.h = cfg, width, height
+        self.had_water = False
         self.set_water(water)
         self.people, self.tracks, self.entries, self.landings = [], [], [], []
         self.objects, self.objects_t = [], -1e9
@@ -107,6 +109,12 @@ class Rules:
         self.swimming = {}                      # class -> (first, last) time seen in the water
         self.ashore = {}                        # class -> last time seen out of the water
         self.last = {}
+        self.fish = deque(maxlen=60)            # (thing, t, out of the water?)
+        self.named_people = deque(maxlen=60)    # (t, box), also the unsure ones
+        self.turtles = deque(maxlen=60)         # (t, box)
+        self.first_look = None                  # when looking for things by name began
+        self.dry_before = -1e9                  # last time a fish was already lying there when we began
+        self.floating = deque(maxlen=60)        # times a person was found surrounded by water
         self.last_splash = -1e9
         self.maintenance_until = -1e9
 
@@ -117,6 +125,7 @@ class Rules:
         if mask is None or not mask.any():
             self.water = None
             return
+        self.had_water = True
         wet = cv2.resize((mask > 0).astype(np.uint8), (640, max(1, round(640 * self.h / self.w))), interpolation=cv2.INTER_NEAREST)
         inside = cv2.distanceTransform(wet, cv2.DIST_L2, 5)
         outside = cv2.distanceTransform(1 - wet, cv2.DIST_L2, 5) if not wet.all() else 0
@@ -276,6 +285,62 @@ class Rules:
                 self.emit(out, Event("animal_in_water", "normal", t, o["bbox"], {"class": name}))
         return out
 
+    # ---- things found by name; needs no motion, so it also works when the camera moves
+    def surrounded(self, x, y, w, h, grow):
+        """Share of water in a band around a box. The thing itself hides the water, so the inside does not count."""
+        if self.depths is None:
+            return 0.0
+        rows, cols = self.depths.shape
+        k = cols / self.w
+        pad = max(grow * max(w, h), 0.01 * self.w)
+        def cut(x0, y0, x1, y1):
+            return self.depths[max(0, int(y0 * k)):min(rows, int(y1 * k) + 1), max(0, int(x0 * k)):min(cols, int(x1 * k) + 1)] > 0
+        outer, inner = cut(x - pad, y - pad, x + w + pad, y + h + pad), cut(x, y, x + w, y + h)
+        return float(outer.sum() - inner.sum()) / max(outer.size - inner.size, 1)
+
+    def below(self, x, y, w, h):
+        """Share of water right under a box, or 1 when that is outside the picture."""
+        if self.depths is None:
+            return 0.0
+        rows, cols = self.depths.shape
+        k = cols / self.w
+        top, high = int((y + h) * k) + 1, max(3, int(0.4 * min(w, h) * k))
+        band = self.depths[top:top + high, max(0, int((x + 0.1 * w) * k)):int((x + 0.9 * w) * k) + 1]
+        return float((band > 0).mean()) if band.shape[0] >= min(high, 3) and band.shape[1] else 1.0
+
+    def on_things(self, t, things):
+        out = []
+        self.named_people.extend((t, p["bbox"]) for p in things if p["kind"] == "person")
+        # Only turtles: the model at times calls a jumping fish a bird or a snake.
+        self.turtles.extend((t, a["bbox"]) for a in things if a["name"] == "turtle" and a["confidence"] >= 0.3)
+        turtles = [b for s, b in self.turtles if t - s < 3]
+        self.first_look = t if self.first_look is None else self.first_look
+        people = [b for s, b in self.named_people if t - s < 2] + [p.box for p in self.people if t - p.seen < 2]
+        for thing in things:
+            x, y, w, h = thing["bbox"]
+            if thing["kind"] == "fish" and any(
+                    near(b, x + w / 2, y + h / 2) for b in people + turtles):
+                continue                        # a crawling baby or a turtle can look like a fish to the model
+            if thing["kind"] == "person" and any(near(b, x + w / 2, y + h / 2) for b in turtles):
+                continue
+            if thing["kind"] == "fish" and thing["confidence"] >= self.cfg["fish_confidence"] and self.had_water:
+                around = self.surrounded(x, y, w, h, 0.15)      # on a narrow rim two sides are still water
+                dry = around < 0.3 or (around < 0.6 and self.below(x, y, w, h) < 0.1)
+                self.fish.append((thing, t, dry))
+                # Fish that looked dry from the very start swim over a bottom that shows through: nothing jumped out.
+                if dry and (t - self.first_look < 0.8 or t - self.dry_before < 3):
+                    self.dry_before = t
+                    continue
+                if dry and len({s for _, s, d in self.fish if d and t - s <= 0.5}) >= 2:
+                    self.emit(out, Event("fish_out", "urgent", t, thing["bbox"], {"seen": thing["name"]}), "fish_seen")
+            elif thing["kind"] == "person" and thing["confidence"] >= self.cfg["named_person_confidence"]:
+                # The lower part decides: someone standing on the bank may have water behind them.
+                if y + h < 0.98 * self.h and self.surrounded(x, y + 0.6 * h, w, 0.4 * h, 0.25) > 0.65:
+                    self.floating.append(t)
+                    if len({s for s in self.floating if t - s <= WINDOW}) >= 2:
+                        self.emit(out, Event("person_in_water", "urgent", t, thing["bbox"]))
+        return out
+
     # ---- motion
     def on_motion(self, t, blobs, activity):
         """`activity(x, y, radius)` is the share of moving pixels around a point (Motion.activity)."""
@@ -409,4 +474,4 @@ class Rules:
             return
         self.landings.remove(k)
         if k.present >= 0.7 * k.frames and activity(k.x, k.y, r) > 0.01:
-            self.emit(out, Event("fish_out", "normal", t, [k.x - r, k.y - r, 2 * r, 2 * r]))
+            self.emit(out, Event("fish_out", "urgent", t, [k.x - r, k.y - r, 2 * r, 2 * r]))

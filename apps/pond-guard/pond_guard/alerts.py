@@ -73,7 +73,7 @@ class Alerts(threading.Thread):
 
     def _telegram(self, cfg, event, count):
         clock = time.strftime("%H:%M:%S %d/%m", time.localtime(event["time"]))
-        text = f"{TEXT.get(event['type'], event['type'])}\n{clock}, {self.config.data['camera']['name']}"
+        text = f"{TEXT.get(event['type'], event['type'])}\n{clock}, {'video ' + event['detail']['video'] if event['detail'].get('video') else self.config.data['camera']['name']}"
         if event["level"] == "urgent":
             text += "\nMở app và bấm “Tôi đang tới” để dừng nhắc." + (f" (nhắc lần {count})" if count else "")
         photo = self.store.file(event["id"], "jpg")

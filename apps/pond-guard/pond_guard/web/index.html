@@ -29,6 +29,14 @@
   <p id="login-error" class="error" role="alert"></p>
   <button class="primary">Vào</button>
 </form>
+<div id="alarm" role="alertdialog" aria-labelledby="alarm-title" aria-modal="true" hidden>
+  <div>
+    <h1 id="alarm-title"></h1>
+    <p id="alarm-note"></p>
+    <img id="alarm-picture" alt="Hình lúc xảy ra">
+    <button id="alarm-ok" type="button">Đã thấy, tắt còi</button>
+  </div>
+</div>
 <div id="toast" role="alert" hidden></div>
 <script src="/web/app.js"></script>
 </body>

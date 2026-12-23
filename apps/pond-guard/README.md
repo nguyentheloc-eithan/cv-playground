@@ -25,12 +25,16 @@ It prints a link to the **website**, and the **address** and **token** for the a
 
 ## Website: test with a video
 Open the printed link and upload an MP4 or MOV. That is all: analysis starts by itself. The result is the video with
-people, objects and the water outlined, and a list of events to jump to. Nothing here raises an alarm.
+people, fish, objects and the water outlined, and a list of events to jump to.
+
+**Something found in a video raises the real alarm while the video is still being read**: a full-screen alert with sound
+on the website, the app's alarm, and Telegram and the siren when they are configured. The alert names the video. Browsers
+allow sound only after you have clicked somewhere on the page.
 Videos are kept in `data/videos/` until you delete them on the website.
 
 The water is found automatically; there is nothing to draw. Without water in the picture only falls are checked. When
-the camera moves or the video has cuts, falls, people in the water and animals are still checked, but falling objects and
-jumping fish are not, because motion detection needs a still background. Never act out a fall into water; use a mannequin or objects.
+the camera moves, shakes or the video has cuts, people, fish and animals are still checked, but falling objects are not,
+because that needs a still background. Never act out a fall into water; use a mannequin or objects.
 
 ## When the camera arrives
 Set `camera.source` to `rtsp` and fill in `host`, `path`, `username` and `password`, then `./run.sh check`.
@@ -63,7 +67,8 @@ seconds, except `server`, which needs a restart. A mistake is named in the app a
 | `live.*` | Frame rate, width and quality of the picture sent to the app |
 | `engines.*` | Engine addresses, and how many frames per second they get |
 | `rules.down_seconds`, `down_seconds_pond` | How long someone must be down before it is reported: anywhere, and within about 1 m of the water |
-| `rules.fish_out_seconds` | How long before a stranded fish is reported |
+| `rules.fish_out_seconds` | Fixed camera only: how long something that left the water must stay out before it is reported |
+| `rules.fish_confidence`, `named_person_confidence` | How sure the find-by-name model must be |
 | `rules.fall_drop` | How far the hips must drop within a second, in body heights, to count as a fall |
 | `rules.min_speed` | Slower things are ignored (frame widths per second) |
 | `rules.small_area`, `large_area` | Smaller is ignored; larger and unknown is urgent (share of the picture) |

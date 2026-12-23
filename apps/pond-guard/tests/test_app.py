@@ -17,7 +17,7 @@ def parts(tmp_path):
     store = Store(tmp_path / "data")
     alerts = Alerts(config, store)
     pipeline = Pipeline(config, store, alerts)
-    app = create_app(config, store, pipeline, alerts, Videos(config, pipeline.engines, tmp_path / "videos"))
+    app = create_app(config, store, pipeline, alerts, Videos(config, pipeline.engines, tmp_path / "videos", pipeline.alarm))
     client = app.test_client()
     client.environ_base["HTTP_AUTHORIZATION"] = f"Bearer {config.data['server']['token']}"
     return config, store, alerts, client

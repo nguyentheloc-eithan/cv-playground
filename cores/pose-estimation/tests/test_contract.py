@@ -22,7 +22,14 @@ class FakeWater:
         return mask
 
 
-client = create_app(FakeEngine(), FakeWater()).test_client()
+class FakeFinder:
+    name = "fake-finder"
+
+    def find(self, image):
+        return [{"kind": "fish", "name": "koi fish", "confidence": 0.8, "bbox": [1, 2, 3, 4]}]
+
+
+client = create_app(FakeEngine(), FakeWater(), FakeFinder()).test_client()
 
 
 def test_health():
@@ -41,6 +48,12 @@ def test_water_returns_a_mask_of_the_same_size():
     res = client.post("/v1/water", data=body)
     mask = cv2.imdecode(np.frombuffer(res.data, np.uint8), cv2.IMREAD_GRAYSCALE)
     assert mask.shape == (20, 30) and mask[5].max() == 0 and mask[15].min() == 255
+
+
+def test_find_returns_things():
+    body = cv2.imencode(".jpg", np.zeros((20, 30, 3), np.uint8))[1].tobytes()
+    assert client.post("/v1/find", data=body).json["things"][0]["kind"] == "fish"
+    assert client.post("/v1/find", data=b"x").status_code == 400
 
 
 def test_bad_body_is_rejected():

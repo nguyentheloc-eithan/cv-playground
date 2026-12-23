@@ -18,7 +18,7 @@ class FakeEngines:
     working = True
 
     def look(self, frame, seq=0, t=0.0):
-        return ([], []) if self.working else (None, None)
+        return ([], [], []) if self.working else (None, None, None)
 
     def water(self, frame):
         """The demo pond."""
@@ -38,9 +38,10 @@ def parts(tmp_path):
     store = Store(tmp_path / "data")
     alerts = Alerts(config, store)
     engines = FakeEngines()
-    videos = Videos(config, engines, tmp_path / "videos")
+    pipeline = Pipeline(config, store, alerts)
+    videos = Videos(config, engines, tmp_path / "videos", pipeline.alarm)
     videos.start()
-    client = create_app(config, store, Pipeline(config, store, alerts), alerts, videos).test_client()
+    client = create_app(config, store, pipeline, alerts, videos).test_client()
     assert client.post("/api/login", json={"token": config.data["server"]["token"]}).status_code == 200
     return config, store, engines, client
 
@@ -65,7 +66,8 @@ def test_upload_to_result(parts, movie):
     assert [(e["type"], round(e["t"])) for e in done["events"]] == [("object_in_water", 9), ("fish_out", 26)]
     assert client.get(f"/api/videos/{item['id']}/result.mp4", headers={"Range": "bytes=0-9"}).status_code == 206
     assert done["water"] is True and done["warnings"] == []
-    assert store.list() == []                       # nothing here is a real alarm
+    assert [e["type"] for e in store.list()] == ["fish_out", "object_in_water"]      # alarms, like from the camera
+    assert store.list()[0]["detail"]["video"] == "ao.mp4" and store.list()[0]["snapshot"]
     assert client.delete(f"/api/videos/{item['id']}").status_code == 200
     assert client.get("/api/videos").json == []
 

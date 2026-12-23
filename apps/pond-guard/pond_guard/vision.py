@@ -13,6 +13,11 @@ def fit(frame, max_width):
     h, w = frame.shape[:2]
     if w <= max_width:
         return frame
+    while w >= 2 * max_width:                   # exact halves are several times faster, which matters for 4K
+        frame = cv2.resize(frame, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+        h, w = frame.shape[:2]
+    if w <= max_width:
+        return frame
     return cv2.resize(frame, (int(max_width), round(h * max_width / w)), interpolation=cv2.INTER_AREA)
 
 
@@ -40,7 +45,7 @@ class Engines:
     def __init__(self, config):
         self.config = config
         self.state = {"pose": "starting", "objects": "starting"}
-        self.pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="engine")
+        self.pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="engine")
 
     def _ask(self, name, url, body):
         try:
@@ -54,21 +59,24 @@ class Engines:
             return None
 
     def look(self, frame, seq=0, t=0.0):
-        """(people, objects) in pixels of `frame`. Either is None when its engine did not answer."""
+        """(people, objects, things) in pixels of `frame`. Each is None when its engine did not answer."""
         cfg = self.config.data["engines"]
         small = fit(frame, cfg["max_width"])
         k = frame.shape[1] / small.shape[1]
         body = jpeg(small, 85)
         pose = self.pool.submit(self._ask, "pose", cfg["pose_url"] + "/v1/pose", body)
+        named = self.pool.submit(self._ask, "pose", cfg["pose_url"] + "/v1/find", body)
         things = self.pool.submit(self._ask, "objects",
                                   f"{cfg['objects_url']}/v1/detect?frame_index={seq}&timestamp={t:.3f}", body)
-        pose, things = pose.result(), things.result()
+        pose, named, things = pose.result(), named.result(), things.result()
         people = None if pose is None else [
             {**p, "bbox": [v * k for v in p["bbox"]], "keypoints": [[x * k, y * k, c] for x, y, c in p["keypoints"]]}
             for p in pose["people"]]
         objects = None if things is None else [
             {**o, "bbox": [v * k for v in o["bbox"]]} for o in things["detections"]]
-        return people, objects
+        found = None if named is None else [
+            {**o, "bbox": [v * k for v in o["bbox"]]} for o in named["things"]]
+        return people, objects, found
 
     def water(self, frame):
         """Mask of the open water in a picture (640 wide, 255 = water), or None when the engine did not answer."""
@@ -110,6 +118,11 @@ def draw(picture, k, rules, t):
             x, y, w, h = (int(v * k) for v in o["bbox"])
             cv2.rectangle(picture, (x, y), (x + w, y + h), BLUE, 2)
             cv2.putText(picture, o["class_name"], (x, max(14, y - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
+    for f, t0, out in rules.fish:
+        if t - t0 < 0.3:
+            x, y, w, h = (int(v * k) for v in f["bbox"])
+            cv2.rectangle(picture, (x, y), (x + w, y + h), RED if out else BLUE, 2)
+            cv2.putText(picture, "fish", (x, max(14, y - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
     return picture
 
 

@@ -66,8 +66,8 @@ function welcome() {
     button('Chọn video', () => $('file').click(), 'primary'));
   return el('section', {}, drop,
     el('ul', { className: 'tips' }, ...[
-      'Tải lên là phân tích ngay, không cần vẽ hay cài đặt gì. AI tự tìm mặt nước.',
-      'Tốt nhất là máy quay cố định trên cao, thấy trọn ao và khoảng 1 m bờ. Khi máy quay di chuyển, vật rơi và cá nhảy không được kiểm tra.',
+      'Tải lên là phân tích ngay, không cần cài đặt gì. Có chuyện là cảnh báo bật lên liền, kèm còi. Hãy bật loa.',
+      'Tốt nhất là máy quay cố định trên cao, thấy trọn ao và khoảng 1 m bờ. Khi máy quay di chuyển, đồ vật rơi xuống nước không được kiểm tra; người, cá và động vật thì vẫn có.',
       'Quay ngang, để cảnh trống vài giây trước khi có chuyện xảy ra.',
       'Đừng ai diễn cảnh rơi xuống nước: dùng hình nộm, bóng, chai. Diễn té ngã trên nệm, xa mép ao.',
       'Video chỉ nằm trên máy tính này.'].map(t => el('li', { textContent: t }))));
@@ -159,6 +159,61 @@ function cameraPage() {
   return page;
 }
 
+// ---------------------------------------------------------------- alarm
+const FAULTS = ['camera_offline', 'camera_frozen', 'camera_covered', 'engine_offline'];
+let newest = null, open = [], sound = null, siren = null;
+
+// Browsers allow sound only after a click or key press on the page.
+for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => {
+  sound ??= new AudioContext();
+  sound.resume();
+}, { capture: true });
+
+function beep() {
+  if (sound?.state !== 'running') return;
+  [880, 660].forEach((pitch, i) => {
+    const tone = sound.createOscillator(), volume = sound.createGain(), at = sound.currentTime + i * 0.3;
+    tone.type = 'square';
+    tone.frequency.value = pitch;
+    volume.gain.value = 0.15;
+    tone.connect(volume).connect(sound.destination);
+    tone.start(at);
+    tone.stop(at + 0.28);
+  });
+}
+
+/** Everything that happens is shown over the whole page until someone presses the button. */
+function checkAlarm(events) {
+  if (newest === null) newest = events[0]?.id ?? 0;      // what happened before this page opened, unless still open
+  const fresh = events.filter(e => e.id > newest && !FAULTS.includes(e.type));
+  newest = Math.max(newest, ...events.map(e => e.id));
+  const known = new Set(open.map(e => e.id)), waiting = new Set(status.urgent.map(e => e.id));
+  open = [...fresh, ...status.urgent, ...open.filter(e => e.level !== 'urgent' || waiting.has(e.id))]
+    .filter((e, i, all) => all.findIndex(o => o.id === e.id) === i).sort((a, b) => b.id - a.id);
+  $('alarm').hidden = !open.length;
+  document.title = open.length ? `⚠ ${title(open[0])}` : 'Pond Guard';
+  if (!open.length) { clearInterval(siren); siren = null; return; }
+  if (known.has(open[0].id)) return;
+  const e = open[0];
+  $('alarm-title').textContent = title(e);
+  $('alarm-note').textContent = `${e.detail.video ? `Trong video ${e.detail.video}` : status.camera.name}, ${new Date(e.time * 1000).toLocaleTimeString('vi-VN')}` +
+    (open.length > 1 ? `. Còn ${open.length - 1} cảnh báo khác.` : '');
+  $('alarm-picture').hidden = !e.snapshot;
+  if (e.snapshot) $('alarm-picture').src = `/api/events/${e.id}/snapshot.jpg`;
+  $('alarm-ok').focus();
+  beep();
+  siren ??= setInterval(beep, 1000);
+}
+$('alarm-ok').addEventListener('click', () => act(async () => {
+  const seen = open;
+  open = [];
+  $('alarm').hidden = true;
+  clearInterval(siren);
+  siren = null;
+  await Promise.all(seen.filter(e => e.level === 'urgent').map(e => api(`events/${e.id}/ack`, 'POST', { name: 'Website' })));
+  await refresh();
+}));
+
 // ---------------------------------------------------------------- state
 let page = null;
 
@@ -199,17 +254,19 @@ function render(force) {
 async function refresh() {
   clearTimeout(timer);
   try {
-    [status, videos] = await Promise.all([api('status'), api('videos')]);
+    let events;
+    [status, videos, events] = await Promise.all([api('status'), api('videos'), api('events?limit=20')]);
     $('shell').hidden = false;
     $('login').hidden = true;
     render();
+    checkAlarm(events);
   } catch (e) {
     $('engines').textContent = $('login').hidden ? e.message : '';
     $('engines').className = 'error';
     if (!$('login').hidden) return;
   }
   clearTimeout(timer);
-  timer = setTimeout(refresh, videos.some(v => ['queued', 'running'].includes(v.state)) ? 700 : 3000);
+  timer = setTimeout(refresh, videos.some(v => ['queued', 'running'].includes(v.state)) || status?.camera.state === 'online' ? 500 : 3000);
 }
 
 function send(file) {

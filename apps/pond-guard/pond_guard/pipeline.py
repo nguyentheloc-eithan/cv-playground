@@ -102,7 +102,7 @@ class Pipeline:
                 seq = 0 if self.camera.seq < seq else seq
                 continue
             frame, t, seq = got
-            people, objects = self.engines.look(frame, seq, t)
+            people, objects, things = self.engines.look(frame, seq, t)
             events = []
             with self.lock:
                 rules = self._rules_for(frame)
@@ -110,6 +110,8 @@ class Pipeline:
                     events += rules.on_objects(t, objects)
                 if people is not None:
                     events += rules.on_people(t, people)
+                if things is not None:
+                    events += rules.on_things(t, things)
             for event in events:
                 self._happened(event, frame)
             time.sleep(max(0, 1 / self.config.data["engines"]["fps"] - (time.monotonic() - started)))
@@ -177,13 +179,17 @@ class Pipeline:
 
     # ---- events
     def _happened(self, event, frame):
-        picture = mark(frame.copy(), event.box)
-        row = self.store.add(event.type, event.level, event.detail, jpeg(fit(picture, 1280)))
-        log.info("event %s: %s (%s) %s", row["id"], row["type"], row["level"], row["detail"])
-        self.alerts.send(row)
+        row = self.alarm(event, mark(frame.copy(), event.box))
         timer = threading.Timer(self.config.data["clips"]["after_seconds"], self._save_clip, (row["id"], event.t))
         timer.daemon = True
         timer.start()
+
+    def alarm(self, event, picture, **detail):
+        """Save the event and tell people: website, app, Telegram, siren. Used for the camera and for uploads."""
+        row = self.store.add(event.type, event.level, {**event.detail, **detail}, jpeg(fit(picture, 1280)))
+        log.info("event %s: %s (%s) %s", row["id"], row["type"], row["level"], row["detail"])
+        self.alerts.send(row)
+        return row
 
     def _save_clip(self, event_id, t):
         cfg = self.config.data["clips"]

@@ -247,5 +247,57 @@ def test_fish_flapping_where_it_landed(rules):
     assert types(fly(rules, path, 7, size=20, activity=0.05)) == ["fish_out"]
 
 
+def fish(x, y, confidence=0.6):
+    return [{"kind": "fish", "name": "catfish", "confidence": confidence, "bbox": [x, y, 80, 30]}]
+
+
+def spot(rules, things, looks=8):
+    rules.on_things(-2, [])
+    return types([e for i in range(looks) for e in rules.on_things(i * 0.15, things)])
+
+
+def test_a_fish_seen_out_of_the_water_alerts_without_any_motion(rules):
+    assert spot(rules, fish(100, 480)) == ["fish_out"]
+    assert rules.on_things(0.3, fish(100, 480)) == []           # once
+
+
+def test_a_fish_on_a_narrow_rim_with_water_on_two_sides(rules):
+    rim = WATER.copy()
+    rim[:, 100:] = 255
+    rim[400:, :] = 0
+    rules.set_water(rim)
+    assert spot(rules, fish(300, 378)) == ["fish_out"]
+
+
+def test_a_fish_in_the_water_or_only_guessed_is_fine(rules):
+    hole = WATER.copy()
+    hole[290:330, 495:585] = 0                                  # the water model leaves out the fish itself
+    rules.set_water(hole)
+    assert spot(rules, fish(500, 295)) == [] and spot(rules, fish(100, 480, 0.2)) == []
+
+
+def test_a_child_mistaken_for_a_fish_is_not_a_fish(rules):
+    child = {"kind": "person", "name": "baby", "confidence": 0.2, "bbox": [90, 470, 100, 60]}
+    rules.on_things(-2, [])
+    rules.on_things(0, [child])
+    assert types([e for i in range(1, 6) for e in rules.on_things(i * 0.15, fish(100, 480))]) == []
+
+
+def test_fish_over_a_bottom_that_shows_through_did_not_jump(rules):
+    assert [e for i in range(40) for e in rules.on_things(i * 0.15, fish(100, 480))] == []
+
+
+def test_a_turtle_is_neither_a_fish_nor_a_person(rules):
+    turtle = {"kind": "other", "name": "turtle", "confidence": 0.6, "bbox": [100, 480, 80, 30]}
+    rules.on_things(0, [turtle])
+    wrong = fish(100, 480) + [{"kind": "person", "name": "baby", "confidence": 0.6, "bbox": [100, 480, 80, 30]}]
+    assert [e for i in range(1, 10) for e in rules.on_things(1 + i * 0.15, wrong)] == []
+
+
+def test_a_child_floating_is_found_by_name(rules):
+    child = [{"kind": "person", "name": "baby", "confidence": 0.5, "bbox": [450, 280, 90, 50]}]
+    assert spot(rules, child) == ["person_in_water"]
+
+
 def test_nothing_left_on_the_bank(rules):
     assert fly(rules, out_of_water, 7, size=20, activity=lambda t: 0.05 if t < 0.5 else 0) == []

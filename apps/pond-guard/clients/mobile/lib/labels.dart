@@ -20,7 +20,7 @@ const _events = <String, (String, IconData)>{
 const _classes = {'bird': 'chim', 'cat': 'mèo', 'dog': 'chó', 'sports ball': 'bóng', 'bottle': 'chai'};
 
 String eventTitle(PondEvent e) {
-  final title = _events[e.type]?.$1 ?? e.type;
+  final title = '${_events[e.type]?.$1 ?? e.type}${e.video == null ? '' : ' trong video ${e.video}'}';
   return e.objectClass == null ? title : '$title (${_classes[e.objectClass] ?? e.objectClass})';
 }
 

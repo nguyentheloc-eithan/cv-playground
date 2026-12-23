@@ -17,6 +17,7 @@ class PondEvent {
       urgent = j['level'] == 'urgent',
       time = DateTime.fromMillisecondsSinceEpoch(((j['time'] as num) * 1000).round()),
       objectClass = (j['detail'] as Map<String, dynamic>)['class'] as String?,
+      video = (j['detail'] as Map<String, dynamic>)['video'] as String?,
       hasSnapshot = j['snapshot'] as bool,
       hasClip = j['clip'] as bool,
       ackedBy = j['acked_by'] as String?,
@@ -27,6 +28,7 @@ class PondEvent {
   final bool urgent;
   final DateTime time;
   final String? objectClass;
+  final String? video; // set when it was found in an uploaded video, not by the camera
   final bool hasSnapshot;
   final bool hasClip;
   final String? ackedBy;

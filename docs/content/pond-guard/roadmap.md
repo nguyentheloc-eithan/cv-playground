@@ -33,6 +33,7 @@ Six phases. A phase ends when its gate is met, not on a date. Only the recording
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-23 | A fish outside the water is urgent, and events in uploaded videos raise the real alarm at once | Owner's choice: an alert is needed, not only an analysis |
 | 2026-12-23 | The pond is found automatically; drawing zones was removed | Owner's choice: uploading a video must be enough, and the camera must work the same way |
 | 2026-12-22 | Animals and objects alert only when they go into the water; people also when they fall by the pond | Owner's definition |
 | 2026-12-22 | A fish outside the water alerts at once, even on the rim | Owner's choice; accepts more false alarms from splashes |

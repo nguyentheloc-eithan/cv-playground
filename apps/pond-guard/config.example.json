@@ -33,6 +33,8 @@
   "rules": {
     "person_confidence": 0.4,
     "object_confidence": 0.4,
+    "fish_confidence": 0.5,
+    "named_person_confidence": 0.5,
     "fall_seconds": 1.5,
     "fall_drop": 0.2,
     "down_seconds": 3,

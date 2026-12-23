@@ -15,6 +15,8 @@ flowchart LR
   I -->|5-8 fps| O[Object core<br/>animals, objects]
   I -->|every minute, or twice a second if the camera moves| W[Water model<br/>finds the pond]
   W -->|water mask| E
+  I -->|5-8 fps| F[Find-by-name model<br/>fish, people]
+  F -->|boxes, names| E
   M -->|paths| E[Event rules]
   P -->|boxes, keypoints| E
   O -->|boxes, classes| E
@@ -27,7 +29,7 @@ flowchart LR
 | Part | Folder | Port | Status |
 |---|---|---|---|
 | App: ingest, motion, rules, alerts, web | `apps/pond-guard` (Python, Flask) and `clients/mobile` (Flutter) | 8320 | first version |
-| Pose engine, and the water model | `cores/pose-estimation` (Python, Flask) | 8500 | first version |
+| Pose engine, the water model and the find-by-name model | `cores/pose-estimation` (Python, Flask) | 8500 | first version |
 | Object engine | `cores/object-detection`, second instance with a COCO config | 8301 | running |
 
 The second object instance needed no code change: only an ONNX export of `yolo26s.pt` and `configs/engine_everyday.yaml`. The app reaches both cores over HTTP and never loads their models, as [Conventions](../../CONVENTIONS.md) requires. The RTSP helper in Solavis is a useful reference, but apps do not import from each other, so the needed part is copied.
@@ -36,7 +38,7 @@ The second object instance needed no code change: only an ONNX export of `yolo26
 Nobody draws anything. A segmentation model (`yolo26m-sem-ade20k`, in the pose service) marks every pixel that is water, pool, lake, river, sea, fountain or waterfall.
 
 - **Fixed camera:** the water is what at least a third of several pictures agree on, so people walking past leave no holes. The live camera looks again every minute, and keeps the last answer in the dark.
-- **Moving camera or cuts (uploads):** the water is looked for twice a second. Motion rules are switched off.
+- **Moving camera or cuts (uploads):** the water is looked for twice a second. Motion rules are switched off, also when a hand-held camera only shakes.
 - **By the pond** means within 0.6 standing body heights of the water, about 1 m.
 - **No water found:** only falls are checked, and the website says so.
 
@@ -50,7 +52,7 @@ Starting values, all kept in configuration.
 | Person in water | Feet cross the edge into the water, or the track ends at the edge with a splash. No waiting time | Pond cleaning, a person hidden by a plant |
 | Animal in water | Stable animal class and a path into the water | A crawling child, frogs, birds drinking |
 | Object in water | Path starts outside the water and ends in it with a splash | Leaves, rain, glare, fish activity |
-| Fish out | Path starts in the water, ends anywhere outside it, rim included, still there after 0.5 s | Fish landing back in, frogs |
+| Fish out | Either: a fish recognised twice within 0.5 s with land around or right under it (works with a moving camera). Or, fixed camera only: a path that starts in the water and ends outside it, still there after 0.5 s | Fish landing back in, frogs |
 
 **Uncertain means urgent.** A large object entering the water without a stable class is treated as a person.
 

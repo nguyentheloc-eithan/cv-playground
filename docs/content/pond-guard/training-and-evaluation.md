@@ -58,6 +58,19 @@ Three even clips (fall-10, fall-20, adl-10) had been looked at before the rule c
 - 7 public photos of garden and koi ponds: water found in 6. The miss is a pond almost covered by plants. The smaller `s` model outlined ponds worse.
 - 2 public videos of a person jumping into a pool: one alert each, at the jump. One video of a swimming turtle and one of koi: no alert. The rules were adjusted on these same videos, so this shows that it works, not how often.
 
+**23 December 2026, fish.** The detectors in use did not know fish, so a fish was only found by its movement and never with a moving camera. Added: `yoloe-26l-seg` with the names fish, catfish, goldfish, koi fish and eel; no training.
+
+| Video (hand-held, filmed from a screen) | What happens | Reported |
+|---|---|---|
+| IMG_9134 | Large fish jumps onto the grass | as it leaves the water, 1.4 s into the video |
+| IMG_9133 | Red fish jumps onto a stone rim | on landing |
+| IMG_9135 | Baby goes into a pool | person in the water, at 1.7 s |
+
+- Koi and a turtle swimming normally (2 public videos): no fish alarm.
+- Known false alarm: at the end of IMG_9134 the reflection of the hand holding the phone is taken for a person.
+- A fish that is already lying outside when watching begins is not reported, because fish over a visible pebble bottom look the same.
+- The thresholds were chosen on these same videos, so this shows that it works, not how often.
+
 ## Metrics
 
 | Metric | Definition |
