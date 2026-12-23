@@ -21,7 +21,6 @@ button:hover { background: var(--hover); }
 button:disabled { opacity: .5; cursor: default; }
 .primary, .primary:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
 .primary:hover { filter: brightness(1.12); }
-[aria-pressed=true] { background: var(--pick); border-color: var(--brand); }
 input:not([type=file]) { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--fg3); border-radius: 4px; background: var(--bg1); color: var(--fg1); font: inherit; }
 
 header { display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 16px; background: var(--bg2); border-bottom: 1px solid var(--stroke); }
@@ -50,15 +49,6 @@ main > section { max-width: 1200px; margin: 0 auto; }
 
 .view { position: relative; margin: 16px 0; background: #000; border-radius: 8px; overflow: hidden; }
 .view img, .view video { display: block; width: 100%; max-height: 70vh; object-fit: contain; }
-.edit { width: fit-content; max-width: 100%; margin-inline: auto; }
-.edit img { width: auto; max-width: 100%; }
-.edit svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-.zone { stroke-width: 2; vector-effect: non-scaling-stroke; fill: none; }
-.zone.on { stroke-width: 3; fill-opacity: .25; }
-.water { stroke: #4fc3f7; } .water.on, .water-dot { fill: #4fc3f7; }
-.bank { stroke: #ffd54f; } .bank.on, .bank-dot { fill: #ffd54f; }
-.dot { stroke: #000; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
-.dot:focus-visible { stroke: #fff; stroke-width: 4; outline: none; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
 .bar .end { margin-left: auto; }
 progress { width: 100%; height: 8px; accent-color: var(--brand); }

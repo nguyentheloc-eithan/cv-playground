@@ -9,7 +9,7 @@ HTTP API, at an address set in the app's config.
 | Object detection | `cores/object-detection` | 8300 | `./build/release/uavsd_detection_service --device coreml` | UAV defense web and video apps |
 | Document analysis | `cores/document-analysis` | 8400 (reserved) | planned | |
 | Object detection, everyday objects | `cores/object-detection` | 8301 | started by `apps/pond-guard/run.sh` | Pond Guard |
-| Pose estimation | `cores/pose-estimation` | 8500 | `.venv/bin/python -m pose_ai.service` | Pond Guard |
+| Pose estimation and water | `cores/pose-estimation` | 8500 | `.venv/bin/python -m pose_ai.service` | Pond Guard |
 | Pond Guard | `apps/pond-guard` | 8320, open to the home network, token required | `./run.sh` | website, Flutter app |
 | Solavis backend | `apps/solavis` | 8100 | `venv/bin/python -m solavis.manage run` | web and mobile apps |
 | Solavis camera simulator | `apps/solavis` | 8101 | `venv/bin/python -m solavis.sim --package demo` | demo only |

@@ -13,6 +13,8 @@ flowchart LR
   I -->|every frame| M[Motion branch<br/>MOG2, tracking, splash]
   I -->|5-8 fps| P[Pose core<br/>people, 17 keypoints]
   I -->|5-8 fps| O[Object core<br/>animals, objects]
+  I -->|every minute, or twice a second if the camera moves| W[Water model<br/>finds the pond]
+  W -->|water mask| E
   M -->|paths| E[Event rules]
   P -->|boxes, keypoints| E
   O -->|boxes, classes| E
@@ -25,14 +27,18 @@ flowchart LR
 | Part | Folder | Port | Status |
 |---|---|---|---|
 | App: ingest, motion, rules, alerts, web | `apps/pond-guard` (Python, Flask) and `clients/mobile` (Flutter) | 8320 | first version |
-| Pose engine | `cores/pose-estimation` (Python, Flask) | 8500 | first version |
+| Pose engine, and the water model | `cores/pose-estimation` (Python, Flask) | 8500 | first version |
 | Object engine | `cores/object-detection`, second instance with a COCO config | 8301 | running |
 
 The second object instance needed no code change: only an ONNX export of `yolo26s.pt` and `configs/engine_everyday.yaml`. The app reaches both cores over HTTP and never loads their models, as [Conventions](../../CONVENTIONS.md) requires. The RTSP helper in Solavis is a useful reference, but apps do not import from each other, so the needed part is copied.
 
-## Zones
+## Finding the water
+Nobody draws anything. A segmentation model (`yolo26m-sem-ade20k`, in the pose service) marks every pixel that is water, pool, lake, river, sea, fountain or waterfall.
 
-The owner draws two polygons once: **water** and **bank**. Every rule uses them. If the camera moves, the zones are wrong, so they must be drawn again. *Later:* the app compares the view with a reference image and reports a shift.
+- **Fixed camera:** the water is what at least a third of several pictures agree on, so people walking past leave no holes. The live camera looks again every minute, and keeps the last answer in the dark.
+- **Moving camera or cuts (uploads):** the water is looked for twice a second. Motion rules are switched off.
+- **By the pond** means within 0.6 standing body heights of the water, about 1 m.
+- **No water found:** only falls are checked, and the website says so.
 
 ## Event rules
 
@@ -40,7 +46,7 @@ Starting values, all kept in configuration.
 
 | Event | Rule | Common confusion |
 |---|---|---|
-| Person falls | Torso goes from upright to flat in about 1 s with a fast hip drop, then stays down for 3 s, or 1 s inside the bank zone (reported as a fall by the pond) | Sitting, bending to feed fish, gardening |
+| Person falls | Torso goes from upright to flat in about 1 s with a fast hip drop, then stays down for 3 s, or 1 s within about 1 m of the water (reported as a fall by the pond) | Sitting, bending to feed fish, gardening |
 | Person in water | Feet cross the edge into the water, or the track ends at the edge with a splash. No waiting time | Pond cleaning, a person hidden by a plant |
 | Animal in water | Stable animal class and a path into the water | A crawling child, frogs, birds drinking |
 | Object in water | Path starts outside the water and ends in it with a splash | Leaves, rain, glare, fish activity |
@@ -57,7 +63,7 @@ stateDiagram-v2
   Falling --> Down: torso flat
   Falling --> Upright: recovers
   Down --> Upright: gets up in time
-  Down --> FallAlert: down for 3 s, or 1 s on the bank
+  Down --> FallAlert: down for 3 s, or 1 s by the pond
   Upright --> WaterAlert: enters water
   Falling --> WaterAlert: enters water
   Down --> WaterAlert: enters water

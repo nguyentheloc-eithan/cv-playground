@@ -28,17 +28,22 @@ def fetch_model(cfg):
     return file
 
 
+def pick_device(name):
+    import torch
+
+    if name != "auto":
+        return name
+    return "cuda:0" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+
+
 class PoseEngine:
     def __init__(self, cfg):
-        import torch
         from ultralytics import YOLO
 
         self.cfg = cfg["model"]
         self.model = YOLO(str(fetch_model(self.cfg)))
         self.name = Path(self.cfg["file"]).stem
-        self.device = self.cfg["device"]
-        if self.device == "auto":
-            self.device = "cuda:0" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+        self.device = pick_device(self.cfg["device"])
 
     def people(self, image):
         result = self.model.predict(image, imgsz=self.cfg["imgsz"], conf=self.cfg["conf_threshold"],

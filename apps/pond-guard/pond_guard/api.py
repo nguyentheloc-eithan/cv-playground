@@ -84,22 +84,6 @@ def create_app(config, store, pipeline, alerts, videos):
         return Response(parts(), mimetype="multipart/x-mixed-replace; boundary=frame",
                         headers={"Cache-Control": "no-store"})
 
-    @app.get("/api/zones")
-    def zones():
-        return config.data["zones"]
-
-    @app.put("/api/zones")
-    def save_zones():
-        body = request.get_json(silent=True)
-        if not isinstance(body, dict) or set(body) != {"water", "bank"}:
-            return fail(400, "send water and bank")
-        try:
-            config.update("zones", body)
-        except ConfigError as e:
-            return fail(400, str(e))
-        pipeline.apply_config(camera_changed=False)
-        return config.data["zones"]
-
     @app.post("/api/maintenance")
     def maintenance():
         minutes = (request.get_json(silent=True) or {}).get("minutes")
@@ -149,7 +133,7 @@ def create_app(config, store, pipeline, alerts, videos):
 
     @app.post("/api/videos")
     def upload():
-        """The body is the video file itself; ?name= is its name."""
+        """The body is the video file itself; ?name= is its name. Analysis starts by itself."""
         request.max_content_length = int(config.data["uploads"]["max_mb"] * 1024 * 1024)
         return videos.add(request.args.get("name", ""), request.stream), 201
 
@@ -164,7 +148,7 @@ def create_app(config, store, pipeline, alerts, videos):
 
     @app.post("/api/videos/<video_id>/analyze")
     def analyze(video_id):
-        return videos.analyze(video_id, (request.get_json(silent=True) or {}).get("zones"))
+        return videos.analyze(video_id)
 
     @app.post("/api/videos/<video_id>/cancel")
     def cancel(video_id):

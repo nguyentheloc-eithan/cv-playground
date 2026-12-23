@@ -37,6 +37,7 @@ class PondStatus {
   PondStatus.fromJson(Map<String, dynamic> j)
     : cameraName = j['camera']['name'] as String,
       cameraState = j['camera']['state'] as String,
+      waterFound = j['water_found'] == true,
       cameraProblem = j['camera']['problem'] as String?,
       cameraFps = (j['camera']['fps'] as num).toDouble(),
       width = j['camera']['width'] as int?,
@@ -49,6 +50,7 @@ class PondStatus {
 
   final String cameraName;
   final String cameraState;
+  final bool waterFound;
   final String? cameraProblem;
   final double cameraFps;
   final int? width;
@@ -61,7 +63,6 @@ class PondStatus {
 }
 
 /// Points are [x, y] from 0 to 1, measured from the top left of the picture.
-typedef Zones = Map<String, List<List<double>>>;
 
 class Api {
   Api(String address, this.token, {http.Client? client})
@@ -125,15 +126,6 @@ class Api {
 
   Future<void> maintenance(int minutes) => _call('POST', 'api/maintenance', {'minutes': minutes});
   Future<void> testAlert() => _call('POST', 'api/test-alert');
-
-  static Zones _zones(dynamic data) => {
-    for (final e in (data as Map<String, dynamic>).entries)
-      e.key: [
-        for (final p in e.value as List) [(p[0] as num).toDouble(), (p[1] as num).toDouble()],
-      ],
-  };
-  Future<Zones> zones() async => _zones(await _call('GET', 'api/zones'));
-  Future<Zones> saveZones(Zones zones) async => _zones(await _call('PUT', 'api/zones', zones));
 
   void close() => _http.close();
 }

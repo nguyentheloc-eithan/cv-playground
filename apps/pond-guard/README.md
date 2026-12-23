@@ -1,7 +1,7 @@
 # Pond Guard
 
 Watches a garden pond through one IP camera and raises an alarm when a person falls, or when a person, animal or object
-goes into the water, or a fish ends up on the bank. Research and design: [docs](../../docs/content/pond-guard/overview.md).
+goes into the water, or a fish leaves the water. Research and design: [docs](../../docs/content/pond-guard/overview.md).
 
 > A second layer of protection only. It can miss an accident. Keep the fence or cover, and keep watching children.
 
@@ -24,12 +24,13 @@ cd apps/pond-guard
 It prints a link to the **website**, and the **address** and **token** for the app (phone on the same network).
 
 ## Website: test with a video
-Open the printed link, upload an MP4 or MOV, draw the water and bank for that video, press **Phân tích**. The result is
-the video with everything that was recognised drawn on it, and a list of events to jump to. Nothing here raises an alarm.
+Open the printed link and upload an MP4 or MOV. That is all: analysis starts by itself. The result is the video with
+people, objects and the water outlined, and a list of events to jump to. Nothing here raises an alarm.
 Videos are kept in `data/videos/` until you delete them on the website.
 
-Put the phone on something fixed, high up and looking down. A hand-held video gives wrong results, because motion
-detection needs a still background. Never act out a fall into water; use a mannequin or objects.
+The water is found automatically; there is nothing to draw. Without water in the picture only falls are checked. When
+the camera moves or the video has cuts, falls, people in the water and animals are still checked, but falling objects and
+jumping fish are not, because motion detection needs a still background. Never act out a fall into water; use a mannequin or objects.
 
 ## When the camera arrives
 Set `camera.source` to `rtsp` and fill in `host`, `path`, `username` and `password`, then `./run.sh check`.
@@ -44,7 +45,7 @@ flutter build apk --release                      # Android file to install by ha
 iPhone: copy `ios/Signing.example.xcconfig` to `ios/Signing.local.xcconfig` and set your team. With a free Apple account
 the app must be installed again every 7 days.
 
-First thing to do in the app: **Vẽ vùng ao**. Every rule depends on the water and bank outlines.
+The pond is found automatically a few seconds after the camera starts, and looked for again every minute.
 
 The app rings only while it is open. When it is closed or the phone is locked, only Telegram and the siren reach you.
 
@@ -60,9 +61,8 @@ seconds, except `server`, which needs a restart. A mistake is named in the app a
 | `camera.url` | A complete `rtsp://` address. Used instead of the fields above when set |
 | `camera.transport` | `tcp` (reliable) or `udp` |
 | `live.*` | Frame rate, width and quality of the picture sent to the app |
-| `zones.water`, `zones.bank` | Outlines, 0 to 1 from the top left. Easier to draw in the app |
 | `engines.*` | Engine addresses, and how many frames per second they get |
-| `rules.down_seconds`, `down_seconds_pond` | How long someone must be down before it is reported: anywhere, and on the bank |
+| `rules.down_seconds`, `down_seconds_pond` | How long someone must be down before it is reported: anywhere, and within about 1 m of the water |
 | `rules.fish_out_seconds` | How long before a stranded fish is reported |
 | `rules.fall_drop` | How far the hips must drop within a second, in body heights, to count as a fall |
 | `rules.min_speed` | Slower things are ignored (frame widths per second) |
@@ -95,5 +95,6 @@ the internet. The camera password stays in `config.json` and is never sent to th
 ## Status
 First version. Falls were measured on a public indoor dataset: 12 of 13 caught, 3 false alarms in 19 daily-activity clips
 ([details](../../docs/content/pond-guard/training-and-evaluation.md#results-so-far)). Objects and fish were tested only on
-the drawn demo video. **Not yet tested with a real camera, a real RTSP stream or real footage of a pond.**
+the drawn demo video. Two real videos of people jumping into
+a pool were each reported once, at the jump. **Not yet tested with a real camera, a real RTSP stream or a fall into a garden pond.**
 A fish that lands back in the water is not logged yet.

@@ -45,12 +45,18 @@ Three even clips (fall-10, fall-20, adl-10) had been looked at before the rule c
 | First rule: torso flat for 3 s | 12 of 15 | 4 of 20 | not scored | not scored |
 | Hips must drop at least 0.2 body heights within 1 s; one look at the fallen person is enough | 15 of 15 | 2 of 20 | **12 of 13** | **3 of 19** |
 
-- With the 1 s wait used on the bank, the same clips give 12 of 13 and 3 of 19 again, and one more false alarm (3 of 20)
+- With the 1 s wait used by the pond, the same clips give 12 of 13 and 3 of 19 again, and one more false alarm (3 of 20)
   on the odd clips.
 - The misses of the first rule came from the pose model losing people once they lay on the floor.
 - Clips end soon after the fall, so the last picture was held for 4 s to let the 3 s wait finish.
 - 12 of 13 supports only "at least 68%" with 95% confidence. The set is indoors, at eye level, with few actors. It says
   nothing yet about a raised camera over a pond, night, or falls away from the camera.
+
+**23 December 2026, finding the water.** Pretrained `yolo26m-sem-ade20k`, no training.
+
+- 70 indoor clips without water: no water found in any of them.
+- 7 public photos of garden and koi ponds: water found in 6. The miss is a pond almost covered by plants. The smaller `s` model outlined ponds worse.
+- 2 public videos of a person jumping into a pool: one alert each, at the jump. One video of a swimming turtle and one of koi: no alert. The rules were adjusted on these same videos, so this shows that it works, not how often.
 
 ## Metrics
 

@@ -1,6 +1,8 @@
 """Uploaded videos with stand-in engines: upload, analyze, result, cancel, limits."""
 import time
 
+import cv2
+import numpy as np
 import pytest
 
 from pond_guard.alerts import Alerts
@@ -17,6 +19,12 @@ class FakeEngines:
 
     def look(self, frame, seq=0, t=0.0):
         return ([], []) if self.working else (None, None)
+
+    def water(self, frame):
+        """The demo pond."""
+        h, w = frame.shape[:2]
+        mask = np.zeros((round(640 * h / w), 640), np.uint8)
+        return cv2.ellipse(mask, (320, 184), (160, 68), 0, 0, 360, 255, -1)
 
 
 @pytest.fixture(scope="session")
@@ -50,13 +58,13 @@ def wait(client, video_id, states=("done", "failed"), seconds=60):
 def test_upload_to_result(parts, movie):
     _, store, _, client = parts
     item = client.post("/api/videos?name=ao.mp4", data=movie).json
-    assert (item["state"], item["width"], item["seconds"]) == ("uploaded", 1280, 40)
+    assert (item["state"], item["width"], item["seconds"]) == ("queued", 1280, 40)
     assert client.get(f"/api/videos/{item['id']}/first.jpg").status_code == 200
-    client.post(f"/api/videos/{item['id']}/analyze", json={"zones": item["zones"]})
-    assert client.post(f"/api/videos/{item['id']}/analyze", json={"zones": item["zones"]}).status_code == 409
+    assert client.post(f"/api/videos/{item['id']}/analyze").status_code == 409
     done = wait(client, item["id"])
     assert [(e["type"], round(e["t"])) for e in done["events"]] == [("object_in_water", 9), ("fish_out", 26)]
     assert client.get(f"/api/videos/{item['id']}/result.mp4", headers={"Range": "bytes=0-9"}).status_code == 206
+    assert done["water"] is True and done["warnings"] == []
     assert store.list() == []                       # nothing here is a real alarm
     assert client.delete(f"/api/videos/{item['id']}").status_code == 200
     assert client.get("/api/videos").json == []
@@ -67,7 +75,6 @@ def test_engine_failure_is_reported_not_hidden(parts, movie, monkeypatch):
     parts[2].working = False
     monkeypatch.setattr("pond_guard.videos.time.sleep", lambda s: None)
     item = client.post("/api/videos", data=movie).json
-    client.post(f"/api/videos/{item['id']}/analyze", json={"zones": item["zones"]})
     monkeypatch.undo()
     assert "AI" in wait(client, item["id"])["error"]
 
@@ -75,9 +82,9 @@ def test_engine_failure_is_reported_not_hidden(parts, movie, monkeypatch):
 def test_cancel(parts, movie):
     client = parts[3]
     item = client.post("/api/videos", data=movie).json
-    client.post(f"/api/videos/{item['id']}/analyze", json={"zones": item["zones"]})
     wait(client, item["id"], ("running",))
     assert client.post(f"/api/videos/{item['id']}/cancel").json["state"] == "uploaded"
+    assert client.post(f"/api/videos/{item['id']}/analyze").json["state"] == "queued"
 
 
 def test_bad_uploads(parts):

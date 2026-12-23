@@ -15,6 +15,7 @@ Map<String, dynamic> event({String? ackedBy}) => {
 };
 
 Map<String, dynamic> status(List<Object> urgent) => {
+  'water_found': true,
   'camera': {'name': 'Ao', 'state': 'online', 'message': '', 'problem': null, 'fps': 25, 'width': 1280, 'height': 720},
   'engines': {'pose': 'ok', 'objects': 'ok'},
   'maintenance_seconds': 0, 'config_error': null, 'alert_error': null, 'urgent': urgent, //

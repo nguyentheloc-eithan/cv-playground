@@ -1,4 +1,5 @@
 """Rules with made-up detections: exact times, no camera, no models. Frame 1000x600, pond in the middle."""
+import numpy as np
 import pytest
 
 from pond_guard.config import ConfigFile
@@ -6,12 +7,13 @@ from pond_guard.rules import Rules
 from pond_guard.motion import Blob
 
 W, H = 1000, 600
-ZONES = {"water": [[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7]], "bank": [[0.1, 0.1], [0.9, 0.1], [0.9, 0.95], [0.1, 0.95]]}
+WATER = np.zeros((H, W), np.uint8)
+WATER[180:420, 300:700] = 255
 
 
 @pytest.fixture
 def rules(tmp_path):
-    return Rules(ConfigFile(tmp_path / "config.json").data["rules"], ZONES, W, H)
+    return Rules(ConfigFile(tmp_path / "config.json").data["rules"], WATER, W, H)
 
 
 def person(x, feet_y, posture="up"):
@@ -103,6 +105,36 @@ def test_falling_in_head_first_with_the_feet_on_the_bank(rules):
     lying["keypoints"][11] = lying["keypoints"][12] = [670, 370, 0.9]
     events = play(rules, [(0, 2, lambda t: [person(740, 400)]), (2, 6, lambda t: [lying])])
     assert types(events) == ["person_in_water"]
+
+
+def test_someone_in_the_water_hides_it_but_still_counts(rules):
+    hole = WATER.copy()
+    hole[200:400, 420:480] = 0                          # the water model leaves out the person
+    rules.set_water(hole)
+    assert types(play(rules, [(0, 1, lambda t: [person(450, 380)])])) == ["person_in_water"]
+
+
+def test_feet_outside_the_picture_are_not_guessed(rules):
+    rules.set_water(np.full((H, W), 255, np.uint8))
+    close = person(500, H)
+    close["keypoints"][15] = close["keypoints"][16] = [0, 0, 0]
+    assert play(rules, [(0, 3, lambda t: [close])]) == []
+
+
+def test_without_a_pond_only_falls_are_reported(rules):
+    rules.set_water(None)
+    events = play(rules, [(0, 2, lambda t: [person(450, 380)]), (2, 9, lambda t: [person(470, 380, "flat")])])
+    assert types(events) == ["person_fall"]
+
+
+def look(x):
+    return [{"class_name": "dog", "confidence": 0.9, "bbox": [x, 260, 60, 40]}]
+
+
+def test_dog_walking_into_the_water_counts_but_one_already_swimming_does_not(rules):
+    assert [e for i in range(20) for e in rules.on_objects(i * 0.15, look(450))] == []
+    events = [e for i in range(20) for e in rules.on_objects(60 + i * 0.15, look(150 + 20 * i))]
+    assert types(events) == ["animal_in_water"]
 
 
 def test_dog_and_ball_on_the_bank_are_ignored(rules):
@@ -199,7 +231,7 @@ def test_fish_on_the_rim_counts(rules):
     assert types(fly(rules, path, 3, size=20, activity=0.05)) == ["fish_out"]
 
 
-def test_fish_beyond_the_bank_zone_counts(rules):
+def test_fish_far_from_the_pond_counts(rules):
     path = lambda t: (600 + 700 * t, 350) if t < 0.5 else (950, 350)
     assert types(fly(rules, path, 3, size=20, activity=0.05)) == ["fish_out"]
 

@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 import requests
 
+MIN_WATER = 0.005           # share of the picture
 RED, WHITE, BLUE = (40, 60, 220), (255, 255, 255), (200, 160, 40)
 
 
@@ -17,6 +18,20 @@ def fit(frame, max_width):
 
 def jpeg(frame, quality=80):
     return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, int(quality)])[1].tobytes()
+
+
+def clean_water(mask):
+    """Close gaps left by fish and reflections, drop specks. Nothing left means there is no pond."""
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+    keep = [i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] >= MIN_WATER * mask.size]
+    return np.isin(labels, keep).astype(np.uint8) * 255
+
+
+def vote(masks):
+    """Water seen in at least a third of the pictures: people who walk past do not leave holes."""
+    masks = [m for m in masks if m.any()]
+    return (np.mean([m > 0 for m in masks], axis=0) >= 1 / 3).astype(np.uint8) * 255 if masks else None
 
 
 class Engines:
@@ -55,6 +70,19 @@ class Engines:
             {**o, "bbox": [v * k for v in o["bbox"]]} for o in things["detections"]]
         return people, objects
 
+    def water(self, frame):
+        """Mask of the open water in a picture (640 wide, 255 = water), or None when the engine did not answer."""
+        cfg = self.config.data["engines"]
+        try:
+            res = requests.post(cfg["pose_url"] + "/v1/water", data=jpeg(fit(frame, 960), 90),
+                                headers={"Content-Type": "image/jpeg"}, timeout=max(10, cfg["timeout_seconds"]))
+            res.raise_for_status()
+            mask = cv2.imdecode(np.frombuffer(res.content, np.uint8), cv2.IMREAD_GRAYSCALE)
+            return clean_water(cv2.resize(mask, (640, max(1, round(640 * frame.shape[0] / frame.shape[1]))),
+                                          interpolation=cv2.INTER_NEAREST))
+        except (requests.RequestException, cv2.error):
+            return None
+
     def ping(self):
         cfg = self.config.data["engines"]
         for name, url in (("pose", cfg["pose_url"]), ("objects", cfg["objects_url"])):
@@ -64,13 +92,14 @@ class Engines:
                 self.state[name] = "offline"
 
 
-def draw(picture, k, rules, zones, t):
-    """Draw zones, people and objects on `picture`, which is `k` times the size the rules work in."""
-    size = np.array([picture.shape[1], picture.shape[0]])
-    for name, color in (("bank", WHITE), ("water", BLUE)):
-        cv2.polylines(picture, [(np.array(zones[name]) * size).astype(np.int32)], True, color, 1, cv2.LINE_AA)
+def draw(picture, k, rules, t):
+    """Draw the water found, people and objects on `picture`, which is `k` times the size the rules work in."""
     if rules is None:
         return picture
+    if rules.water is not None:
+        scale = np.array([picture.shape[1] / rules.water.shape[1], picture.shape[0] / rules.water.shape[0]])
+        outlines, _ = cv2.findContours(rules.water, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.polylines(picture, [(o * scale).astype(np.int32) for o in outlines], True, BLUE, 2, cv2.LINE_AA)
     for p in rules.people:
         if t - p.seen < 0.7:
             x, y, w, h = (int(v * k) for v in p.box)

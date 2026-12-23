@@ -4,7 +4,6 @@ import '../app_state.dart';
 import '../labels.dart';
 import '../live_view.dart';
 import '../main.dart';
-import 'zones_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key, required this.state});
@@ -36,6 +35,7 @@ class HomePage extends StatelessWidget {
         'Tạm tắt báo rơi xuống nước, tự bật lại sau ${s.maintenance.inMinutes + 1} phút.',
       );
     }
+    if (!s.waterFound) return (true, 'Đang tìm mặt nước', 'Hiện mới chỉ kiểm tra người té ngã.');
     return (true, 'Ao đang được theo dõi', '${s.width}×${s.height}, ${s.cameraFps.round()} hình/giây');
   }
 
@@ -99,16 +99,6 @@ class HomePage extends StatelessWidget {
                           await state.api!.maintenance(resting ? 0 : 60);
                           await state.refresh();
                         }),
-                ),
-                FilledButton.tonalIcon(
-                  icon: const Icon(Icons.polyline),
-                  label: const Text('Vẽ vùng ao'),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => ZonesPage(api: state.api!, aspectRatio: ratio),
-                    ),
-                  ),
                 ),
               ],
             ),

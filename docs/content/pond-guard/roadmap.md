@@ -6,7 +6,7 @@ Six phases. A phase ends when its gate is met, not on a date. Only the recording
 |---|---|---|
 | 0. Read and try | Read key papers in full, repeat the dataset search, film the pond by phone, run experiment A | We know where pose and motion fail on our own clips |
 | 1. Camera and data | Fence or cover, camera, 2 weeks of recording, staged clips, labels | Clip targets met and the test set locked |
-| 2. App skeleton | RTSP, zones, clip buffer, web, Telegram, failure reports; works from a video file | Runs 72 hours and recovers from an unplugged network |
+| 2. App skeleton | RTSP, automatic water finding, clip buffer, web, Telegram, failure reports; works from a video file | Runs 72 hours and recovers from an unplugged network |
 | 3. People first | Falls and water entry; experiments B or C if A falls short | "People" targets met on the tuning set |
 | 4. Animals, objects, fish | Shared motion branch and classes; experiment D if needed | Second target column met on the tuning set |
 | 5. Trial and report | 4 weeks live, test set opened once, report written | Targets met, or the shortfall reported plainly |
@@ -33,6 +33,9 @@ Six phases. A phase ends when its gate is met, not on a date. Only the recording
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-23 | The pond is found automatically; drawing zones was removed | Owner's choice: uploading a video must be enough, and the camera must work the same way |
+| 2026-12-22 | Animals and objects alert only when they go into the water; people also when they fall by the pond | Owner's definition |
+| 2026-12-22 | A fish outside the water alerts at once, even on the rim | Owner's choice; accepts more false alarms from splashes |
 | 2026-12-22 | Backend in Python with Flask; app in Flutter | Owner's choice; Python has the video and model libraries |
 | 2026-12-22 | All camera settings in one `config.json`; the app sees video only through the backend | One place to set up, and the camera password stays off the phones |
 | 2026-12-22 | "Things falling into the water" covers people, animals and objects | Owner's definition |

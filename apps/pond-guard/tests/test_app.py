@@ -34,7 +34,6 @@ def test_first_start_creates_a_private_file_with_a_token(tmp_path):
     ({"camera": {"pasword": "x"}}, "unknown setting: camera.pasword"),
     ({"camera": {"port": "554"}}, "camera.port must be a number"),
     ({"camera": {"url": "http://x"}}, "rtsp://"),
-    ({"zones": {"water": [[0, 0], [1, 1]]}}, "at least 3 points"),
     ({"alerts": {"telegram": {"enabled": True}}}, "bot_token"),
 ])
 def test_mistakes_are_explained(tmp_path, change, message):
@@ -60,14 +59,6 @@ def test_token_is_required(parts):
     assert client.get("/healthz", headers={"Authorization": ""}).status_code == 200
     for path in ("/api/status", "/api/live.mjpg", "/api/events", "/api/events/1/clip.mp4"):
         assert client.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401
-
-
-def test_zones_are_saved_to_the_file(parts):
-    config, _, _, client = parts
-    zones = {"water": [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5]], "bank": [[0, 0], [1, 0], [1, 1]]}
-    assert client.put("/api/zones", json=zones).json == zones
-    assert json.loads(config.path.read_text())["zones"] == zones
-    assert client.put("/api/zones", json={**zones, "water": [[2, 0], [1, 0], [1, 1]]}).status_code == 400
 
 
 def test_event_flow(parts):

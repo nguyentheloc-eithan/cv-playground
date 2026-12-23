@@ -13,7 +13,16 @@ class FakeEngine:
         return [{"bbox": [0, 0, w, h], "confidence": 0.9, "keypoints": [[1, 2, 0.5]] * 17}]
 
 
-client = create_app(FakeEngine()).test_client()
+class FakeWater:
+    name = "fake-water"
+
+    def mask(self, image):
+        mask = np.zeros(image.shape[:2], np.uint8)
+        mask[10:] = 255
+        return mask
+
+
+client = create_app(FakeEngine(), FakeWater()).test_client()
 
 
 def test_health():
@@ -27,6 +36,14 @@ def test_pose_returns_people():
     assert len(people[0]["keypoints"]) == 17
 
 
+def test_water_returns_a_mask_of_the_same_size():
+    body = cv2.imencode(".jpg", np.zeros((20, 30, 3), np.uint8))[1].tobytes()
+    res = client.post("/v1/water", data=body)
+    mask = cv2.imdecode(np.frombuffer(res.data, np.uint8), cv2.IMREAD_GRAYSCALE)
+    assert mask.shape == (20, 30) and mask[5].max() == 0 and mask[15].min() == 255
+
+
 def test_bad_body_is_rejected():
+    assert client.post("/v1/water", data=b"not an image").status_code == 400
     assert client.post("/v1/pose", data=b"not an image").status_code == 400
     assert client.post("/v1/pose", data=b"").status_code == 400

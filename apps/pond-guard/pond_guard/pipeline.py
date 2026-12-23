@@ -11,7 +11,7 @@ import requests
 from .camera import Camera
 from .motion import Motion
 from .rules import Rules
-from .vision import Engines, draw, fit, jpeg, mark
+from .vision import Engines, draw, fit, jpeg, mark, vote
 
 log = logging.getLogger("pond_guard")
 
@@ -21,6 +21,7 @@ class Pipeline:
         self.config, self.store, self.alerts = config, store, alerts
         self.lock = threading.RLock()           # guards rules
         self.rules = self.size = None
+        self.water = None                       # mask of the pond, found automatically
         self.maintenance_until = 0.0            # monotonic
         self.ring = deque()                     # (t, jpeg) for clips
         self.engines = Engines(config)
@@ -32,7 +33,7 @@ class Pipeline:
 
     def start(self):
         self.camera.start()
-        for work in (self._motion_loop, self._engine_loop, self._watch_loop):
+        for work in (self._motion_loop, self._engine_loop, self._water_loop, self._watch_loop):
             threading.Thread(target=self._forever, args=(work,), daemon=True, name=work.__name__).start()
 
     @staticmethod
@@ -52,12 +53,14 @@ class Pipeline:
             old, self.camera = self.camera, Camera(self.config.data["camera"])
             old.stop()
             self.ring.clear()
+            with self.lock:
+                self.water, self.size = None, None
             self.camera.start()
 
     def _rules_for(self, frame):
         size = frame.shape[1], frame.shape[0]
         if size != self.size:
-            self.rules = Rules(self.config.data["rules"], self.config.data["zones"], *size)
+            self.rules = Rules(self.config.data["rules"], self.water, *size)
             self.rules.maintenance_until = self.maintenance_until
             self.size = size
         return self.rules
@@ -110,6 +113,28 @@ class Pipeline:
             for event in events:
                 self._happened(event, frame)
             time.sleep(max(0, 1 / self.config.data["engines"]["fps"] - (time.monotonic() - started)))
+
+    def _water_loop(self):
+        """Find the pond by looking at several pictures, then keep looking in case the camera is moved."""
+        camera, masks = None, deque(maxlen=9)
+        while True:
+            if camera is not self.camera:
+                camera = self.camera
+                masks.clear()
+            got = camera.wait_next(0)
+            if not got:
+                continue
+            mask = self.engines.water(got[0])
+            if mask is not None and mask.any() and camera is self.camera:   # in the dark: keep what is known
+                masks.append(mask)
+                with self.lock:
+                    self.water = vote(masks)
+                    if self.rules:
+                        self.rules.set_water(self.water)
+            for _ in range(3 if len(masks) < 5 else 60):
+                time.sleep(1)
+                if camera is not self.camera:
+                    break
 
     def _watch_loop(self):
         beat = clean = ping = 0.0
@@ -191,7 +216,7 @@ class Pipeline:
                 cfg = self.config.data["live"]
                 small = fit(frame, cfg["max_width"]).copy()
                 with self.lock:
-                    draw(small, small.shape[1] / frame.shape[1], self.rules, self.config.data["zones"], t)
+                    draw(small, small.shape[1] / frame.shape[1], self.rules, t)
                 self.live = camera, number, jpeg(small, cfg["jpeg_quality"])
             return self.live[1], self.live[2]
 
@@ -204,6 +229,7 @@ class Pipeline:
                        "fps": round(self.camera.fps, 1),
                        "width": frame.shape[1] if frame is not None else None,
                        "height": frame.shape[0] if frame is not None else None},
+            "water_found": self.water is not None,
             "engines": dict(self.engines.state),
             "maintenance_seconds": round(left),
             "config_error": self.config.error,

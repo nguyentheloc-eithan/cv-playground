@@ -11,6 +11,7 @@ import numpy as np
 
 ANIMALS = {"bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe"}
 SHOULDERS, HIPS, ANKLES = (5, 6), (11, 12), (15, 16)
+NEAR = 0.6                  # by the pond: closer to the water than this many standing body heights (about 1 m)
 EDGE = 0.04                 # "near the edge", and the radius looked at around a point
 POINT = 0.3                 # keypoints below this confidence are ignored
 
@@ -97,35 +98,54 @@ def near(box, x, y, grow=0.15):
 
 
 class Rules:
-    def __init__(self, cfg, zones, width, height):
+    def __init__(self, cfg, water, width, height):
         self.cfg, self.w, self.h = cfg, width, height
-        scale = np.array([width, height], np.float32)
-        self.water = (np.array(zones["water"], np.float32) * scale).reshape(-1, 1, 2)
-        self.bank = (np.array(zones["bank"], np.float32) * scale).reshape(-1, 1, 2)
+        self.set_water(water)
         self.people, self.tracks, self.entries, self.landings = [], [], [], []
         self.objects, self.objects_t = [], -1e9
         self.hits = {}
         self.swimming = {}                      # class -> (first, last) time seen in the water
+        self.ashore = {}                        # class -> last time seen out of the water
         self.last = {}
         self.last_splash = -1e9
         self.maintenance_until = -1e9
 
     # ---- helpers
+    def set_water(self, mask):
+        """`mask`: non-zero where there is water, any size with the shape of the frame; None when there is none."""
+        self.water, self.depths = mask, None
+        if mask is None or not mask.any():
+            self.water = None
+            return
+        wet = cv2.resize((mask > 0).astype(np.uint8), (640, max(1, round(640 * self.h / self.w))), interpolation=cv2.INTER_NEAREST)
+        inside = cv2.distanceTransform(wet, cv2.DIST_L2, 5)
+        outside = cv2.distanceTransform(1 - wet, cv2.DIST_L2, 5) if not wet.all() else 0
+        self.depths = (inside - outside) / 640
+
     def depth(self, x, y):
         """Distance inside the water (positive) or outside it (negative), as a share of the frame width."""
-        return cv2.pointPolygonTest(self.water, (float(x), float(y)), True) / self.w
-
-    def on_bank(self, x, y):
-        return cv2.pointPolygonTest(self.bank, (float(x), float(y)), False) >= 0 > self.depth(x, y)
+        if self.depths is None:
+            return -9.0
+        h, w = self.depths.shape
+        col, row = int(x * w / self.w), int(y * h / self.h)
+        return float(self.depths[min(max(row, 0), h - 1), min(max(col, 0), w - 1)])
 
     def by_the_pond(self, p):
-        """Is any part of where this person lies in the bank or water zone?"""
+        """Is any part of where this person lies in the water or within about a metre of it?"""
+        reach = NEAR * float(np.median(p.heights)) / self.w if p.heights else EDGE
         x, y, w, h = p.box
         spots = [p.feet, (x, y + h), (x + w / 2, y + h), (x + w, y + h)]
-        return any(self.on_bank(*s) or self.depth(*s) >= 0 for s in spots)
+        return any(self.depth(*s) >= -reach for s in spots)
 
     def in_water(self, p, points):
+        # Cut off by the bottom of the picture: where they stand cannot be seen, so do not guess.
+        if p.box[1] + p.box[3] > 0.98 * self.h and p.posture != "flat" and not (points and middle(points, ANKLES)):
+            return False
         if self.depth(*p.feet) > 0.005:
+            return True
+        # Someone who is in the water hides it, so look at both sides of them too.
+        x, y, w, h = p.box
+        if all(self.depth(sx, y + 0.9 * h) > 0.005 for sx in (x - 0.15 * w, x + 1.15 * w)):
             return True
         # Fell in head first: the feet may still be on the bank. Only when lying, because the body of someone
         # standing in front of the pond covers the water in the picture.
@@ -242,10 +262,13 @@ class Rules:
             x, y, w, h = o["bbox"]
             name = o["class_name"]
             if self.depth(x + w / 2, y + h) <= 0.005:
+                if self.depth(x + w / 2, y + h) < -0.03:
+                    self.ashore[name] = t
                 continue
             first, last = self.swimming.get(name, (t, t))
             self.swimming[name] = (first if t - last < 2 else t, t)
-            if name not in ANIMALS:
+            # Ducks and turtles that live there are not falling in: it must have been out of the water just before.
+            if name not in ANIMALS or t - self.ashore.get(name, -1e9) > 4:
                 continue
             times = self.hits.setdefault(name, deque(maxlen=3))
             times.append(t)

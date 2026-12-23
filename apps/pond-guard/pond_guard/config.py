@@ -36,16 +36,6 @@ def merge(default, given, where=""):
     return out
 
 
-def check_zone(name, points):
-    if not isinstance(points, list) or len(points) < 3:
-        raise ConfigError(f"zones.{name} needs at least 3 points")
-    for p in points:
-        ok = isinstance(p, list) and len(p) == 2 and all(
-            isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 for v in p)
-        if not ok:
-            raise ConfigError(f"zones.{name}: every point is [x, y] with values from 0 to 1")
-
-
 def check(cfg):
     cam = cfg["camera"]
     if cam["source"] not in ("none", "rtsp", "file"):
@@ -58,8 +48,6 @@ def check(cfg):
         raise ConfigError("camera.file is required when camera.source is file")
     if cam["transport"] not in ("tcp", "udp"):
         raise ConfigError('camera.transport must be "tcp" or "udp"')
-    for name in ("water", "bank"):
-        check_zone(name, cfg["zones"][name])
     for group, key in (("live", "fps"), ("live", "max_width"), ("engines", "fps"), ("engines", "max_width"),
                        ("engines", "timeout_seconds"), ("camera", "timeout_seconds"), ("camera", "reconnect_seconds"),
                        ("alerts", "repeat_seconds"), ("rules", "down_seconds"), ("rules", "down_seconds_pond"), ("rules", "fish_out_seconds")):
@@ -133,13 +121,9 @@ class ConfigFile:
                 return False
 
     def demo(self, video):
-        """Use the demo video with default zones, in memory only. Alerts stay inside the app."""
+        """Use the demo video, in memory only. Alerts stay inside the app."""
         self.example["camera"].update(source="file", file=video, name="Ao cá (demo)")
         data = copy.deepcopy(self.example)
         data["server"] = self.data["server"]
         self.data = check(data)
         self.reload = lambda: False
-        self.update = self._update_memory
-
-    def _update_memory(self, group, values):
-        self.data = check(merge(self.example, {**self.data, group: {**self.data[group], **values}}))
