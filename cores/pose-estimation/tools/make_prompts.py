@@ -1,4 +1,4 @@
-"""Rebuild config/finder_prompts.npz after changing the names in FISH, PEOPLE or OTHERS (pose_ai/finder.py).
+"""Rebuild config/finder_prompts.npz after changing the names in FISH, ADULTS, CHILDREN or OTHERS (pose_ai/finder.py).
 
 Needs the text model, which the service itself does not:
     pip install ftfy regex "git+https://github.com/ultralytics/CLIP.git"

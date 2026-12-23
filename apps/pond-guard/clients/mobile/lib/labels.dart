@@ -5,6 +5,11 @@ import 'api.dart';
 const _events = <String, (String, IconData)>{
   'person_fall': ('Có người té ngã', Icons.personal_injury),
   'person_fall_pond': ('Có người té gần mép ao', Icons.personal_injury),
+  'child_near_water': ('Trẻ em ở gần mặt nước', Icons.child_care),
+  'person_at_edge': ('Có người ở sát mép nước', Icons.directions_walk),
+  'person_vanished': ('Người biến mất ở mép nước', Icons.person_off),
+  'person_down': ('Có người nằm cạnh ao', Icons.personal_injury),
+  'water_not_found': ('Không nhận ra mặt nước', Icons.visibility_off),
   'person_in_water': ('Có người rơi xuống ao', Icons.pool),
   'unknown_in_water': ('Vật lớn rơi xuống ao, có thể là người', Icons.warning_rounded),
   'animal_in_water': ('Động vật rơi xuống ao', Icons.pets),

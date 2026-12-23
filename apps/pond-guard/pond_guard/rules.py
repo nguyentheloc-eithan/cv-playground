@@ -12,6 +12,7 @@ import numpy as np
 ANIMALS = {"bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe"}
 SHOULDERS, HIPS, ANKLES = (5, 6), (11, 12), (15, 16)
 NEAR = 0.6                  # by the pond: closer to the water than this many standing body heights (about 1 m)
+ALWAYS = {"person_fall", "person_fall_pond", "person_down", "child_near_water"}     # reported during maintenance too
 WINDOW = 1.2                # seconds in which two looks at a person must agree
 EDGE = 0.04                 # "near the edge", and the radius looked at around a point
 POINT = 0.3                 # keypoints below this confidence are ignored
@@ -40,6 +41,10 @@ class Person:
     fall_sent: bool = False
     hips: deque = field(default_factory=lambda: deque(maxlen=60))   # (t, height in the picture)
     drop: float = 0.0       # largest fall of the hips within a second, in standing body heights
+    looks: int = 0
+    flat_since: float | None = None
+    down_sent: bool = False
+    vanished_sent: bool = False
     wet: int = 0
     dry_since: float | None = None
     water_sent: bool = False
@@ -101,6 +106,12 @@ def near(box, x, y, grow=0.15):
 class Rules:
     def __init__(self, cfg, water, width, height):
         self.cfg, self.w, self.h = cfg, width, height
+        self.moving = False                     # a moving camera: places in the picture mean nothing a second later
+        self.children = deque(maxlen=60)        # (t, box)
+        self.adults = deque(maxlen=60)          # (t, box)
+        self.child_told = -1e9
+        self.edge = deque(maxlen=60)            # times someone was seen at the edge
+        self.edge_told = False
         self.had_water = False
         self.set_water(water)
         self.people, self.tracks, self.entries, self.landings = [], [], [], []
@@ -141,8 +152,8 @@ class Rules:
 
     def by_the_pond(self, p):
         """Is any part of where this person lies in the water or within about a metre of it?"""
-        reach = NEAR * float(np.median(p.heights)) / self.w if p.heights else EDGE
         x, y, w, h = p.box
+        reach = NEAR * (float(np.median(p.heights)) if p.heights else max(w, h)) / self.w
         spots = [p.feet, (x, y + h), (x + w / 2, y + h), (x + w, y + h)]
         return any(self.depth(*s) >= -reach for s in spots)
 
@@ -163,7 +174,7 @@ class Rules:
 
     def emit(self, out, event, key=None):
         """Add an event unless the same thing was reported moments ago or the pond is being cleaned."""
-        if event.t < self.maintenance_until and event.type not in ("person_fall", "person_fall_pond"):
+        if event.t < self.maintenance_until and event.type not in ALWAYS:
             return
         key = key or event.type
         if event.t - self.last.get(key, -1e9) < self.cfg["cooldown_seconds"]:
@@ -198,7 +209,8 @@ class Rules:
                 kx, ky = known.box[0] + known.box[2] / 2, known.box[1] + known.box[3] / 2
                 far = math.hypot(cx - kx, cy - ky) / max(known.box[2], known.box[3], 1)
                 return far - overlap(box, known.box) if far < 0.9 else 9
-            best = min(free, key=cost, default=None)
+            recent = [k for k in free if t - k.seen < (12 if k.down_since or k.flat_since is not None else 2)]
+            best = min(recent, key=cost, default=None)
             if best is None or cost(best) >= 9:
                 best = Person(box, t, feet_of(box, points))
                 self.people.append(best)
@@ -207,12 +219,14 @@ class Rules:
             self._follow(out, t, best, box, points)
         for person in free:
             self._missing(out, t, person)
-        self.people = [p for p in self.people if t - p.seen < (12 if p.down_since else 2)]
+        self.people = [p for p in self.people if t - p.seen < (12 if p.down_since or p.flat_since is not None else 8)]
         return out
 
     def _follow(self, out, t, p, box, points):
         p.posture = self.posture(p, box, points)
         p.box, p.seen, p.feet = box, t, feet_of(box, points)
+        p.looks += 1
+        p.vanished_sent = False
         # Water entry comes first: no waiting time beyond two detections in a row.
         if self.in_water(p, points):
             p.wet, p.dry_since = p.wet + 1, None
@@ -231,10 +245,12 @@ class Rules:
             p.heights.append(box[3])
             p.last_up, p.ups = t, p.ups + 1
             if p.ups >= 2:
+                p.flat_since, p.down_sent = None, False
                 p.down_since, p.downs, p.fall_sent, p.drop = None, 0, False, 0.0
             return
         p.ups = 0
         if p.posture == "flat":
+            p.flat_since = t if p.flat_since is None else p.flat_since
             if p.down_since is None and p.last_up is not None and t - p.last_up <= self.cfg["fall_seconds"]:
                 p.down_since = t
             p.downs += p.down_since is not None
@@ -242,6 +258,29 @@ class Rules:
             tall = float(np.median(p.heights))
             p.drop = max([p.drop] + [(p.hips[-1][1] - y) / tall for s, y in p.hips if t - s <= 1])
         self._check_down(out, t, p)
+        # Lying by the water, however they got there: the fall itself may have been hidden by a rock.
+        if p.flat_since is not None and p.posture == "flat" and t - p.flat_since >= self.cfg["lying_seconds"] \
+                and not p.down_sent and not p.fall_sent and self.by_the_pond(p):
+            p.down_sent = True
+            self.emit(out, Event("person_down", "urgent", t, p.box, {"seconds": round(t - p.flat_since)}))
+
+    def _vanished(self, out, t, p):
+        """Was at the edge of the water and is suddenly nowhere to be seen: may have gone under without a splash."""
+        if self.moving or p.vanished_sent or p.water_sent or p.fall_sent or p.looks < 5 or not p.heights:
+            return
+        x, y, w, h = p.box
+        if x < 0.03 * self.w or x + w > 0.97 * self.w or y < 0.02 * self.h or y + h > 0.98 * self.h:
+            return                              # walked out of the picture
+        tall = float(np.median(p.heights))
+        if self.depth(*p.feet) < -0.35 * tall / self.w:
+            return
+        cx, cy = x + w / 2, y + h / 2
+        seen = [(s, b) for s, b in self.named_people] + [(o.seen, o.box) for o in self.people if o is not p]
+        last = max([p.seen] + [s for s, b in seen if math.hypot(b[0] + b[2] / 2 - cx, b[1] + b[3] / 2 - cy) < tall])
+        if last > p.seen + 1 or t - last < self.cfg["vanished_seconds"]:
+            return                              # still there, or it was the same person under a new number
+        p.vanished_sent = True
+        self.emit(out, Event("person_vanished", "urgent", t, p.box, {"seconds": round(t - last, 1)}))
 
     def _check_down(self, out, t, p):
         if not p.down_since or not p.downs or p.fall_sent or p.water_sent or p.drop < self.cfg["fall_drop"]:
@@ -255,6 +294,7 @@ class Rules:
         """Pose models often lose a person who lies down or goes under, so a lost person still counts,
         even when they were seen lying only once."""
         self._check_down(out, t, p)
+        self._vanished(out, t, p)
         gone = t - p.seen
         close = abs(self.depth(*p.feet)) < EDGE
         if 0.3 < gone < 2 and close and not p.water_sent and abs(self.last_splash - p.seen) < 1.5:
@@ -310,7 +350,7 @@ class Rules:
 
     def on_things(self, t, things):
         out = []
-        self.named_people.extend((t, p["bbox"]) for p in things if p["kind"] == "person")
+        self.named_people.extend((t, p["bbox"]) for p in things if p["kind"] in ("person", "child"))
         # Only turtles: the model at times calls a jumping fish a bird or a snake.
         self.turtles.extend((t, a["bbox"]) for a in things if a["name"] == "turtle" and a["confidence"] >= 0.3)
         turtles = [b for s, b in self.turtles if t - s < 3]
@@ -321,7 +361,7 @@ class Rules:
             if thing["kind"] == "fish" and any(
                     near(b, x + w / 2, y + h / 2) for b in people + turtles):
                 continue                        # a crawling baby or a turtle can look like a fish to the model
-            if thing["kind"] == "person" and any(near(b, x + w / 2, y + h / 2) for b in turtles):
+            if thing["kind"] in ("person", "child") and any(near(b, x + w / 2, y + h / 2) for b in turtles):
                 continue
             if thing["kind"] == "fish" and thing["confidence"] >= self.cfg["fish_confidence"] and self.had_water:
                 around = self.surrounded(x, y, w, h, 0.15)      # on a narrow rim two sides are still water
@@ -332,14 +372,64 @@ class Rules:
                     self.dry_before = t
                     continue
                 if dry and len({s for _, s, d in self.fish if d and t - s <= 0.5}) >= 2:
-                    self.emit(out, Event("fish_out", "urgent", t, thing["bbox"], {"seen": thing["name"]}), "fish_seen")
-            elif thing["kind"] == "person" and thing["confidence"] >= self.cfg["named_person_confidence"]:
+                    self.emit(out, Event("fish_out", "normal", t, thing["bbox"], {"seen": thing["name"]}), "fish_seen")
+            elif thing["kind"] in ("person", "child") and thing["confidence"] >= self.cfg[
+                    "child_confidence" if thing["kind"] == "child" else "named_person_confidence"]:
+                (self.children if thing["kind"] == "child" else self.adults).append((t, thing["bbox"]))
                 # The lower part decides: someone standing on the bank may have water behind them.
                 if y + h < 0.98 * self.h and self.surrounded(x, y + 0.6 * h, w, 0.4 * h, 0.25) > 0.65:
                     self.floating.append(t)
                     if len({s for s in self.floating if t - s <= WINDOW}) >= 2:
                         self.emit(out, Event("person_in_water", "urgent", t, thing["bbox"]))
+        self._child(out, t)
+        self._edge(out, t)
         return out
+
+    def _edge(self, out, t):
+        """Anyone right at the edge, once per visit. The models cannot tell children from adults well enough to rely
+        on, so this early notice does not try to."""
+        if self.edge and t - self.edge[-1] > 30:
+            self.edge.clear()
+            self.edge_told = False
+        boxes = [(p.box, p.feet) for p in self.people if p.seen == t]
+        boxes += [(b, feet_of(b, None)) for s, b in list(self.adults) + list(self.children) if s == t]
+        close = next((b for b, feet in boxes if b[1] + b[3] < 0.98 * self.h
+                      and self.depth(*feet) >= -0.3 * max(b[2:]) / self.w), None)
+        if close is None:
+            return
+        self.edge.append(t)
+        lately = [s for s in self.edge if t - s <= 2]
+        if self.edge_told or len(lately) < 4 or t - lately[0] < self.cfg["edge_seconds"]:
+            return
+        self.edge_told = True
+        worse = max(self.last.get(k, -1e9) for k in ("person_in_water", "child_near_water", "person_fall_pond"))
+        if self.cfg["edge_notice"] and t - worse > self.cfg["cooldown_seconds"]:
+            self.emit(out, Event("person_at_edge", "normal", t, close))
+
+    def _child(self, out, t):
+        """A child close to the water, before anything happens. With an adult beside them it is only a notice."""
+        if t - self.last.get("person_in_water", -1e9) < self.cfg["cooldown_seconds"]:
+            return                              # already the worse alarm
+        now = [b for s, b in self.children if s == t]
+        for box in now:
+            x, y, w, h = box
+            size = max(w, h)                    # about 1 m, also when crawling
+            if self.depth(x + w / 2, y + h) < -1.5 * size / self.w:
+                continue
+            middle_of = lambda b: (b[0] + b[2] / 2, b[1] + b[3] / 2)
+            def around(b, reach):
+                (ax, ay), (bx, by) = middle_of(b), middle_of(box)
+                return math.hypot(ax - bx, ay - by) < reach
+            times = {s for s, b in self.children if t - s <= 1.5 and around(b, size)}
+            grown = {s for s, b in self.adults if t - s <= 1.5 and overlap(b, box) > 0.5}
+            if len(times) < 3 or len(times) <= len(grown):
+                continue
+            escorted = any(t - s < 1.5 and max(b[2:]) > 1.3 * size and around(b, 1.5 * max(b[2:])) for s, b in self.adults)
+            if not escorted:
+                self.emit(out, Event("child_near_water", "urgent", t, box, {"alone": True}))
+            elif t - self.child_told > 300:
+                self.child_told = t
+                self.emit(out, Event("child_near_water", "normal", t, box, {"alone": False}), "child_with_adult")
 
     # ---- motion
     def on_motion(self, t, blobs, activity):
@@ -474,4 +564,4 @@ class Rules:
             return
         self.landings.remove(k)
         if k.present >= 0.7 * k.frames and activity(k.x, k.y, r) > 0.01:
-            self.emit(out, Event("fish_out", "urgent", t, [k.x - r, k.y - r, 2 * r, 2 * r]))
+            self.emit(out, Event("fish_out", "normal", t, [k.x - r, k.y - r, 2 * r, 2 * r]))

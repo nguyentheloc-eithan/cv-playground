@@ -71,6 +71,12 @@ Three even clips (fall-10, fall-20, adl-10) had been looked at before the rule c
 - A fish that is already lying outside when watching begins is not reported, because fish over a visible pebble bottom look the same.
 - The thresholds were chosen on these same videos, so this shows that it works, not how often.
 
+**23 December 2026, people first.**
+
+- **Child or adult:** the find-by-name model gave the baby in IMG_9135 no child score at all, and called adults a child in 16 of 1,029 frames. It cannot be relied on, so the early notice covers everyone.
+- **Edge notice:** in IMG_9135 it comes at 0.85 s, 0.8 s before the baby is reported in the water.
+- **Vanished at the edge:** the 40 daily-activity clips of UR Fall with a made-up pond in three places gave 1 false alarm in 120 runs. A real person going under without a splash has not been tested.
+
 ## Metrics
 
 | Metric | Definition |

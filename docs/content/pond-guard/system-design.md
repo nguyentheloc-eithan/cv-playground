@@ -48,6 +48,10 @@ Starting values, all kept in configuration.
 
 | Event | Rule | Common confusion |
 |---|---|---|
+| Someone at the edge | A person within 0.3 body heights of the water for about 1 s; a notice, once per visit | Feeding the fish |
+| Child near the water | Recognised as a child within about 1.5 m, no adult beside them. Works only when the model names the child, which it often does not | Adults seen from far away |
+| Person vanishes at the edge | Was at the edge, away from the picture's border, then not seen by either model for 3 s; no splash needed. Fixed camera only | Going behind a rock |
+| Person lying by the pond | Lying within about 1 m of the water for 10 s, even when the fall was not seen | Resting there |
 | Person falls | Torso goes from upright to flat in about 1 s with a fast hip drop, then stays down for 3 s, or 1 s within about 1 m of the water (reported as a fall by the pond) | Sitting, bending to feed fish, gardening |
 | Person in water | Feet cross the edge into the water, or the track ends at the edge with a splash. No waiting time | Pond cleaning, a person hidden by a plant |
 | Animal in water | Stable animal class and a path into the water | A crawling child, frogs, birds drinking |

@@ -11,6 +11,11 @@ log = logging.getLogger("pond_guard.alerts")
 TEXT = {
     "person_fall": "CÓ NGƯỜI TÉ NGÃ",
     "person_fall_pond": "CÓ NGƯỜI TÉ GẦN MÉP AO, có thể rơi xuống nước",
+    "child_near_water": "TRẺ EM Ở GẦN MẶT NƯỚC",
+    "person_at_edge": "Có người ở sát mép nước",
+    "person_vanished": "NGƯỜI BIẾN MẤT Ở MÉP NƯỚC, có thể đã chìm",
+    "person_down": "CÓ NGƯỜI NẰM CẠNH AO",
+    "water_not_found": "Không nhận ra mặt nước: hiện chỉ báo được người té ngã",
     "person_in_water": "CÓ NGƯỜI RƠI XUỐNG AO",
     "unknown_in_water": "VẬT LỚN RƠI XUỐNG AO, có thể là người",
     "animal_in_water": "Động vật rơi xuống ao",

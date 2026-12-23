@@ -6,6 +6,8 @@ let videos = [], status = null, current = '', upload = null, timer = null, shown
 
 const EVENTS = {
   person_fall: 'Có người té ngã', person_fall_pond: 'Có người té gần mép ao', person_in_water: 'Có người rơi xuống ao',
+  person_at_edge: 'Có người ở sát mép nước', child_near_water: 'Trẻ em ở gần mặt nước', person_vanished: 'Người biến mất ở mép nước', person_down: 'Có người nằm cạnh ao',
+  water_not_found: 'Không nhận ra mặt nước, hiện chỉ báo được người té ngã',
   unknown_in_water: 'Vật lớn rơi xuống ao, có thể là người', animal_in_water: 'Động vật rơi xuống ao',
   object_in_water: 'Có vật rơi xuống ao', fish_out: 'Cá nhảy ra ngoài', test: 'Báo động thử',
   camera_offline: 'Mất kết nối camera', camera_frozen: 'Hình camera bị đứng', camera_covered: 'Camera bị che hoặc quá tối',
@@ -160,7 +162,6 @@ function cameraPage() {
 }
 
 // ---------------------------------------------------------------- alarm
-const FAULTS = ['camera_offline', 'camera_frozen', 'camera_covered', 'engine_offline'];
 let newest = null, open = [], sound = null, siren = null;
 
 // Browsers allow sound only after a click or key press on the page.
@@ -169,11 +170,12 @@ for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => {
   sound.resume();
 }, { capture: true });
 
-function beep() {
+/** People: a siren until accepted. Anything else: one soft chime. */
+function beep(urgent) {
   if (sound?.state !== 'running') return;
-  [880, 660].forEach((pitch, i) => {
+  (urgent ? [880, 660] : [520]).forEach((pitch, i) => {
     const tone = sound.createOscillator(), volume = sound.createGain(), at = sound.currentTime + i * 0.3;
-    tone.type = 'square';
+    tone.type = urgent ? 'square' : 'sine';
     tone.frequency.value = pitch;
     volume.gain.value = 0.15;
     tone.connect(volume).connect(sound.destination);
@@ -182,27 +184,29 @@ function beep() {
   });
 }
 
-/** Everything that happens is shown over the whole page until someone presses the button. */
+/** People in danger fill the page in red; fish, objects and faults show a card. Both stay until someone presses the button. */
 function checkAlarm(events) {
   if (newest === null) newest = events[0]?.id ?? 0;      // what happened before this page opened, unless still open
-  const fresh = events.filter(e => e.id > newest && !FAULTS.includes(e.type));
+  const fresh = events.filter(e => e.id > newest);
   newest = Math.max(newest, ...events.map(e => e.id));
   const known = new Set(open.map(e => e.id)), waiting = new Set(status.urgent.map(e => e.id));
   open = [...fresh, ...status.urgent, ...open.filter(e => e.level !== 'urgent' || waiting.has(e.id))]
-    .filter((e, i, all) => all.findIndex(o => o.id === e.id) === i).sort((a, b) => b.id - a.id);
+    .filter((e, i, all) => all.findIndex(o => o.id === e.id) === i).sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent') || b.id - a.id);
   $('alarm').hidden = !open.length;
   document.title = open.length ? `⚠ ${title(open[0])}` : 'Pond Guard';
   if (!open.length) { clearInterval(siren); siren = null; return; }
   if (known.has(open[0].id)) return;
-  const e = open[0];
+  const e = open[0], urgent = e.level === 'urgent';
+  $('alarm').className = urgent ? '' : 'notice';
+  $('alarm-ok').textContent = urgent ? 'Đã thấy, tắt còi' : 'Đã thấy';
   $('alarm-title').textContent = title(e);
   $('alarm-note').textContent = `${e.detail.video ? `Trong video ${e.detail.video}` : status.camera.name}, ${new Date(e.time * 1000).toLocaleTimeString('vi-VN')}` +
     (open.length > 1 ? `. Còn ${open.length - 1} cảnh báo khác.` : '');
   $('alarm-picture').hidden = !e.snapshot;
   if (e.snapshot) $('alarm-picture').src = `/api/events/${e.id}/snapshot.jpg`;
   $('alarm-ok').focus();
-  beep();
-  siren ??= setInterval(beep, 1000);
+  beep(urgent);
+  if (urgent) siren ??= setInterval(beep, 1000, true);
 }
 $('alarm-ok').addEventListener('click', () => act(async () => {
   const seen = open;

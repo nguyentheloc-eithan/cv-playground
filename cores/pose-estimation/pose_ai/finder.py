@@ -5,9 +5,10 @@ from pathlib import Path
 from .engine import ROOT, fetch_model, pick_device
 
 FISH = ["fish", "catfish", "goldfish", "koi fish", "eel"]
-PEOPLE = ["person", "baby"]
+ADULTS = ["person"]
+CHILDREN = ["baby", "toddler", "child"]
 OTHERS = ["dog", "cat", "bird", "snake", "turtle", "frog"]      # named so that they are not taken for fish
-NAMES = FISH + PEOPLE + OTHERS
+NAMES = FISH + ADULTS + CHILDREN + OTHERS
 
 
 class FinderEngine:
@@ -26,7 +27,7 @@ class FinderEngine:
         found = []
         for box, conf, cls in zip(result.boxes.xyxy.tolist(), result.boxes.conf.tolist(), result.boxes.cls.tolist()):
             name = self.model.names[int(cls)]
-            kind = "fish" if name in FISH else "person" if name in PEOPLE else "other"
+            kind = "fish" if name in FISH else "person" if name in ADULTS else "child" if name in CHILDREN else "other"
             x1, y1, x2, y2 = box
             found.append({"kind": kind, "name": name, "confidence": conf, "bbox": [x1, y1, x2 - x1, y2 - y1]})
         return found

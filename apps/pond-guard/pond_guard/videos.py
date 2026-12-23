@@ -262,6 +262,7 @@ class Videos(threading.Thread):
                 h, w = frame.shape[:2]
                 if rules is None:
                     rules = Rules(self.config.data["rules"], water, w, h)
+                    rules.moving = moving
                     if samples:
                         motion.prime([cv2.resize(s, (w, h)) for s in samples])
                     writer = self._writer(part, w, h, fps)

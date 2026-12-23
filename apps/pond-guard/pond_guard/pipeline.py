@@ -152,14 +152,15 @@ class Pipeline:
                 self.engines.ping()             # no frames are flowing, so ask directly
             fault = self.camera.problem()
             engine = "engine_offline" if "offline" in self.engines.state.values() and fault != "camera_offline" else None
-            faults = {f for f in (fault, engine) if f}
+            blind = "water_not_found" if self.water is None and self.camera.state == "online" and not engine else None
+            faults = {f for f in (fault, engine, blind) if f}
             for name in list(self.problems):
                 if name not in faults:
                     del self.problems[name]
                     self.reported.discard(name)
             for name in faults:
                 since = self.problems.setdefault(name, now)
-                if now - since > 15 and name not in self.reported:
+                if now - since > (60 if name == "water_not_found" else 15) and name not in self.reported:
                     self.reported.add(name)
                     self.alerts.send(self.store.add(name, "normal", {}))
             url = self.config.data["alerts"]["heartbeat_url"]

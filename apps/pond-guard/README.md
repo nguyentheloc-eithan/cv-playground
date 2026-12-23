@@ -27,8 +27,9 @@ It prints a link to the **website**, and the **address** and **token** for the a
 Open the printed link and upload an MP4 or MOV. That is all: analysis starts by itself. The result is the video with
 people, fish, objects and the water outlined, and a list of events to jump to.
 
-**Something found in a video raises the real alarm while the video is still being read**: a full-screen alert with sound
-on the website, the app's alarm, and Telegram and the siren when they are configured. The alert names the video. Browsers
+**Something found in a video raises the real alarm while the video is still being read**: for people a red
+full-screen alert with a siren until accepted, the app's alarm, and Telegram and the siren when they are configured; for
+fish, objects and faults a card with one chime. The alert names the video. Browsers
 allow sound only after you have clicked somewhere on the page.
 Videos are kept in `data/videos/` until you delete them on the website.
 
@@ -67,6 +68,8 @@ seconds, except `server`, which needs a restart. A mistake is named in the app a
 | `live.*` | Frame rate, width and quality of the picture sent to the app |
 | `engines.*` | Engine addresses, and how many frames per second they get |
 | `rules.down_seconds`, `down_seconds_pond` | How long someone must be down before it is reported: anywhere, and within about 1 m of the water |
+| `rules.edge_notice`, `edge_seconds` | Notice when anyone is right at the water, once per visit; after how long |
+| `rules.vanished_seconds`, `lying_seconds` | Someone gone at the edge, or lying by the pond, for this long |
 | `rules.fish_out_seconds` | Fixed camera only: how long something that left the water must stay out before it is reported |
 | `rules.fish_confidence`, `named_person_confidence` | How sure the find-by-name model must be |
 | `rules.fall_drop` | How far the hips must drop within a second, in body heights, to count as a fall |

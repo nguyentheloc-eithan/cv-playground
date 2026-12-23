@@ -50,7 +50,7 @@ def check(cfg):
         raise ConfigError('camera.transport must be "tcp" or "udp"')
     for group, key in (("live", "fps"), ("live", "max_width"), ("engines", "fps"), ("engines", "max_width"),
                        ("engines", "timeout_seconds"), ("camera", "timeout_seconds"), ("camera", "reconnect_seconds"),
-                       ("alerts", "repeat_seconds"), ("rules", "down_seconds"), ("rules", "down_seconds_pond"), ("rules", "fish_out_seconds")):
+                       ("alerts", "repeat_seconds"), ("rules", "down_seconds"), ("rules", "down_seconds_pond"), ("rules", "lying_seconds"), ("rules", "vanished_seconds"), ("rules", "fish_out_seconds")):
         if cfg[group][key] <= 0:
             raise ConfigError(f"{group}.{key} must be above 0")
     telegram = cfg["alerts"]["telegram"]

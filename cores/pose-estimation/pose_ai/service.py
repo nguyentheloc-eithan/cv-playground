@@ -5,7 +5,7 @@
 GET  /healthz    status, model, device, version
 POST /v1/pose    body: image (JPEG or PNG) -> {"people": [{"bbox", "confidence", "keypoints"}]}
 POST /v1/water   body: image (JPEG or PNG) -> PNG of the same size, 255 where there is open water
-POST /v1/find    body: image (JPEG or PNG) -> {"things": [{"kind", "name", "confidence", "bbox"}]}: fish, people, others
+POST /v1/find    body: image (JPEG or PNG) -> {"things": [{"kind", "name", "confidence", "bbox"}]}: fish, person, child, other
 """
 import argparse
 import threading
