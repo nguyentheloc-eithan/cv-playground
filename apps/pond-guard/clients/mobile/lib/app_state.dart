@@ -22,7 +22,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// No answer for a while: the pond may be unwatched and the app cannot know.
   bool get unreachable => error != null && DateTime.now().difference(_lastGood).inSeconds >= 5;
   List<PondEvent> get urgent => status?.urgent ?? const [];
-  bool get muted => urgent.isNotEmpty && _mutedUpTo != null && urgent.first.id <= _mutedUpTo!;
+  bool get someoneInWater => urgent.any((e) => e.inWater);
+  bool get muted => !someoneInWater && urgent.isNotEmpty && _mutedUpTo != null && urgent.first.id <= _mutedUpTo!;
 
   Future<void> load() async {
     WidgetsBinding.instance.addObserver(this);

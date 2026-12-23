@@ -13,6 +13,7 @@ ANIMALS = {"bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "z
 SHOULDERS, HIPS, ANKLES = (5, 6), (11, 12), (15, 16)
 NEAR = 0.6                  # by the pond: closer to the water than this many standing body heights (about 1 m)
 ALWAYS = {"person_fall", "person_fall_pond", "person_down", "child_near_water"}     # reported during maintenance too
+IN_WATER = {"person_in_water", "person_vanished", "unknown_in_water", "struggle_in_water"}      # someone may be under water: see Incident
 WINDOW = 1.2                # seconds in which two looks at a person must agree
 EDGE = 0.04                 # "near the edge", and the radius looked at around a point
 POINT = 0.3                 # keypoints below this confidence are ignored
@@ -48,6 +49,15 @@ class Person:
     wet: int = 0
     dry_since: float | None = None
     water_sent: bool = False
+
+
+@dataclass
+class Incident:
+    """Someone went into the water. It never ends by itself: a drowning person is out of sight most of the time, and
+    someone else on the bank can look like the one who was saved. Only a person can say that everyone is out."""
+    since: float
+    seen: float             # last time something was seen of them
+    box: list | None        # where that was
 
 
 @dataclass
@@ -113,6 +123,7 @@ class Rules:
         self.edge = deque(maxlen=60)            # times someone was seen at the edge
         self.edge_told = False
         self.had_water = False
+        self.seen_water = deque(maxlen=8)       # latest maps: rough water is easily missed in a single one
         self.set_water(water)
         self.people, self.tracks, self.entries, self.landings = [], [], [], []
         self.objects, self.objects_t = [], -1e9
@@ -128,6 +139,11 @@ class Rules:
         self.floating = deque(maxlen=60)        # times a person was found surrounded by water
         self.last_splash = -1e9
         self.maintenance_until = -1e9
+        self.incident = None
+        self.rough = deque(maxlen=60)           # (t, share of the water that moves)
+        self.usual = deque(maxlen=300)          # the same, one every 2 s: what is normal for this pond
+        self.usual_t = -1e9
+        self.someone = -1e9                     # last time anyone was seen, on the bank or in the water
 
     # ---- helpers
     def set_water(self, mask):
@@ -137,10 +153,15 @@ class Rules:
             self.water = None
             return
         self.had_water = True
+        self.seen_water.append(self.water)
         wet = cv2.resize((mask > 0).astype(np.uint8), (640, max(1, round(640 * self.h / self.w))), interpolation=cv2.INTER_NEAREST)
         inside = cv2.distanceTransform(wet, cv2.DIST_L2, 5)
         outside = cv2.distanceTransform(1 - wet, cv2.DIST_L2, 5) if not wet.all() else 0
         self.depths = (inside - outside) / 640
+
+    def search_area(self):
+        """All water seen lately. Rather too large than leaving out the place where someone is."""
+        return np.max([m for m in self.seen_water if m.shape == self.seen_water[-1].shape], axis=0) if self.seen_water else None
 
     def depth(self, x, y):
         """Distance inside the water (positive) or outside it (negative), as a share of the frame width."""
@@ -162,7 +183,9 @@ class Rules:
         if p.box[1] + p.box[3] > 0.98 * self.h and p.posture != "flat" and not (points and middle(points, ANKLES)):
             return False
         if self.depth(*p.feet) > 0.005:
-            return True
+            # Feet hidden by a plant or a rock are only guessed from the box, so there must be water around them too.
+            x, y, w, h = p.box
+            return bool(points and middle(points, ANKLES)) or self.surrounded(x, y + 0.6 * h, w, 0.4 * h, 0.25) > 0.4
         # Someone who is in the water hides it, so look at both sides of them too.
         x, y, w, h = p.box
         if all(self.depth(sx, y + 0.9 * h) > 0.005 for sx in (x - 0.15 * w, x + 1.15 * w)):
@@ -180,7 +203,16 @@ class Rules:
         if event.t - self.last.get(key, -1e9) < self.cfg["cooldown_seconds"]:
             return
         self.last[key] = event.t
+        if event.type in IN_WATER:
+            if self.incident is None:
+                self.incident = Incident(event.t, event.t, event.box)
+            else:
+                self.sighted(event.t, event.box)
         out.append(event)
+
+    def sighted(self, t, box):
+        if self.incident:
+            self.incident.seen, self.incident.box = t, box or self.incident.box
 
     # ---- people
     def posture(self, person, box, points):
@@ -200,6 +232,8 @@ class Rules:
     def on_people(self, t, people):
         out = []
         people = [p for p in people if p["confidence"] >= self.cfg["person_confidence"]]
+        if people:
+            self.someone = t
         free = list(self.people)
         for p in sorted(people, key=lambda p: -p["confidence"]):
             box, points = p["bbox"], p.get("keypoints")
@@ -230,6 +264,8 @@ class Rules:
         # Water entry comes first: no waiting time beyond two detections in a row.
         if self.in_water(p, points):
             p.wet, p.dry_since = p.wet + 1, None
+            if p.wet >= 2:
+                self.sighted(t, box)
             if p.wet >= 2 and not p.water_sent:
                 p.water_sent = True
                 self.emit(out, Event("person_in_water", "urgent", t, box))
@@ -375,11 +411,13 @@ class Rules:
                     self.emit(out, Event("fish_out", "normal", t, thing["bbox"], {"seen": thing["name"]}), "fish_seen")
             elif thing["kind"] in ("person", "child") and thing["confidence"] >= self.cfg[
                     "child_confidence" if thing["kind"] == "child" else "named_person_confidence"]:
+                self.someone = t
                 (self.children if thing["kind"] == "child" else self.adults).append((t, thing["bbox"]))
                 # The lower part decides: someone standing on the bank may have water behind them.
                 if y + h < 0.98 * self.h and self.surrounded(x, y + 0.6 * h, w, 0.4 * h, 0.25) > 0.65:
                     self.floating.append(t)
                     if len({s for s in self.floating if t - s <= WINDOW}) >= 2:
+                        self.sighted(t, thing["bbox"])
                         self.emit(out, Event("person_in_water", "urgent", t, thing["bbox"]))
         self._child(out, t)
         self._edge(out, t)
@@ -430,6 +468,33 @@ class Rules:
             elif t - self.child_told > 300:
                 self.child_told = t
                 self.emit(out, Event("child_near_water", "normal", t, box, {"alone": False}), "child_with_adult")
+
+    # ---- the water itself
+    def on_waves(self, t, share):
+        """`share` of the water that moves (Waves.update). Rough all over for seconds: someone may be thrashing in it."""
+        out = []
+        if share is None:
+            return out
+        self.rough.append((t, share))
+        lately = [s for at, s in self.rough if t - at <= 3]
+        first = next(at for at, s in self.rough if t - at <= 3)
+        level = float(np.mean(lately))
+        usual = float(np.median(self.usual)) if len(self.usual) >= 30 else 0.0      # a minute of this pond
+        limit = max(self.cfg["rough_water"], 1.5 * usual)
+        if t - self.usual_t >= 2 and self.incident is None:
+            self.usual_t = t
+            self.usual.append(level)
+        # Calm a moment ago and rough all over now: something large went in, so do not wait the full three seconds.
+        now = [s for at, s in self.rough if t - at <= 0.7]
+        calm = [s for at, s in self.rough if 1.5 < t - at <= 5]
+        sudden = len(now) >= 4 and len(calm) >= 8 and min(now) >= limit and np.mean(calm) < 0.5 * limit
+        if not sudden and (t - first < 2.5 or len(lately) < 8 or level < limit):
+            return out
+        if t - self.someone < 60:
+            self.emit(out, Event("struggle_in_water", "urgent", t, None, {"rough": round(level, 2)}))
+        else:                                   # rain, wind, or someone nobody saw arrive
+            self.emit(out, Event("water_rough", "normal", t, None, {"rough": round(level, 2)}))
+        return out
 
     # ---- motion
     def on_motion(self, t, blobs, activity):
@@ -547,11 +612,16 @@ class Rules:
             self.emit(out, Event("animal_in_water", "normal", t, box, {"class": e.animal}))
         elif e.thing:
             self.emit(out, Event("object_in_water", "normal", t, box, {"class": e.thing}))
-        elif share >= self.cfg["large_area"]:   # large and unknown: treat it as a person
+        elif share >= self.cfg["large_area"] and not self._calm(t):     # large and unknown: treat it as a person
             if t - self.last.get("person_in_water", -1e9) > self.cfg["cooldown_seconds"]:
                 self.emit(out, Event("unknown_in_water", "urgent", t, box, {"area": round(share, 4)}))
         else:
             self.emit(out, Event("object_in_water", "normal", t, box, {"area": round(share, 4)}))
+
+    def _calm(self, t):
+        """Is the pond known to be calm? A person cannot fall in without waves, but a hammock can swing over it."""
+        now = [s for at, s in self.rough if t - at <= 0.6]
+        return len(now) >= 3 and max(now) < 0.5 * self.cfg["rough_water"]
 
     def _settle_landing(self, out, t, k, activity):
         r = EDGE * self.w

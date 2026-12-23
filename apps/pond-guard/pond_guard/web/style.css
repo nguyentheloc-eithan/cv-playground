@@ -71,6 +71,10 @@ progress { width: 100%; height: 8px; accent-color: var(--brand); }
 #alarm p { margin: 0 auto; }
 #alarm img { max-width: 100%; max-height: 56vh; margin: 0 auto; border-radius: 8px; }
 #alarm button { min-height: 48px; background: #fff; border-color: #fff; color: #b10e1c; font-size: 16px; }
+#alarm #alarm-water { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#alarm #alarm-false { background: transparent; color: #fff; }
+.danger { padding: 8px 12px; border-radius: 4px; background: var(--danger-bg); color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+.track span { position: absolute; top: 0; bottom: 0; background: var(--danger-bg); opacity: .35; }
 #alarm :focus-visible { outline-color: #fff; }
 #alarm.notice { inset: auto 16px 16px auto; width: min(360px, calc(100vw - 32px)); background: var(--bg1); color: var(--fg1); border: 1px solid var(--stroke); border-left: 4px solid #da8b00; border-radius: 8px; box-shadow: 0 8px 16px #0005; }
 #alarm.notice > div { text-align: left; }

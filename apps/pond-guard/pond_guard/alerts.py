@@ -6,6 +6,8 @@ import time
 
 import requests
 
+from .rules import IN_WATER
+
 log = logging.getLogger("pond_guard.alerts")
 
 TEXT = {
@@ -17,6 +19,8 @@ TEXT = {
     "person_down": "CÓ NGƯỜI NẰM CẠNH AO",
     "water_not_found": "Không nhận ra mặt nước: hiện chỉ báo được người té ngã",
     "person_in_water": "CÓ NGƯỜI RƠI XUỐNG AO",
+    "struggle_in_water": "NƯỚC BỊ QUẪY MẠNH, có thể có người đang ở dưới nước",
+    "water_rough": "Mặt ao động mạnh bất thường, hãy ra xem",
     "unknown_in_water": "VẬT LỚN RƠI XUỐNG AO, có thể là người",
     "animal_in_water": "Động vật rơi xuống ao",
     "object_in_water": "Có vật rơi xuống ao",
@@ -64,7 +68,7 @@ class Alerts(threading.Thread):
         current = self.store.get(event["id"])
         if count and (current is None or current["acked_at"]):
             return
-        if urgent and count < cfg["max_repeats"]:
+        if urgent and (count < cfg["max_repeats"] or event["type"] in IN_WATER):     # in the water: never give up
             with self.wake:
                 self.queue.append([time.monotonic() + cfg["repeat_seconds"], count + 1, event])
         if urgent and cfg["siren_command"]:
@@ -80,7 +84,8 @@ class Alerts(threading.Thread):
         clock = time.strftime("%H:%M:%S %d/%m", time.localtime(event["time"]))
         text = f"{TEXT.get(event['type'], event['type'])}\n{clock}, {'video ' + event['detail']['video'] if event['detail'].get('video') else self.config.data['camera']['name']}"
         if event["level"] == "urgent":
-            text += "\nMở app và bấm “Tôi đang tới” để dừng nhắc." + (f" (nhắc lần {count})" if count else "")
+            text += ("\nChưa ai xác nhận người đó đã lên bờ. Chỉ dừng khi bấm “Đã đưa lên bờ an toàn” trong app." if event["type"] in IN_WATER
+                     else "\nMở app và bấm “Tôi đang tới” để dừng nhắc.") + (f" (nhắc lần {count})" if count else "")
         photo = self.store.file(event["id"], "jpg")
         photo = photo.read_bytes() if cfg["send_photo"] and not count and photo.exists() else None
         errors = []

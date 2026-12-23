@@ -324,6 +324,44 @@ def test_anyone_at_the_edge_is_noticed_once_per_visit(rules):
     assert visit(10) == [] and types(visit(60)) == ["person_at_edge"]
 
 
+def rough(rules, *parts):
+    """parts: (from, to, share of the water that moves)"""
+    return [e for a, b, share in parts for i in range(round((b - a) / 0.125)) for e in rules.on_waves(a + i * 0.125, share)]
+
+
+def test_thrashing_that_nobody_can_see_is_an_incident_that_does_not_end(rules):
+    rules.on_things(0, [adult(60, 580)])
+    events = rough(rules, (0, 8, 0.45))
+    assert types(events) == ["struggle_in_water"] and events[0].level == "urgent" and events[0].t < 3.5
+    rough(rules, (8, 90, 0.05))
+    assert rules.incident.since == events[0].t and rules.incident.box is None
+
+
+def test_a_calm_pond_that_is_suddenly_rough_does_not_wait(rules):
+    rules.on_things(0, [adult(60, 580)])
+    events = rough(rules, (0, 10, 0.12), (10, 12, 0.5))
+    assert types(events) == ["struggle_in_water"] and events[0].t <= 10.8
+
+
+def test_fish_and_a_noisy_waterfall_are_not_thrashing(rules):
+    rules.on_things(0, [adult(60, 580)])
+    assert rough(rules, (0, 20, 0.33)) == []
+    rules.usual.extend([0.33] * 60)
+    assert rough(rules, (20, 40, 0.42)) == []
+
+
+def test_rain_with_nobody_around_is_only_a_notice(rules):
+    assert [(e.type, e.level) for e in rough(rules, (0, 10, 0.45))] == [("water_rough", "normal")]
+    assert rules.incident is None
+
+
+def test_the_incident_keeps_the_newest_place(rules):
+    events = play(rules, [(0, 2, lambda t: [person(500, 380)])])
+    assert "person_in_water" in types(events)
+    play(rules, [(40, 41, lambda t: [person(560, 380)])])
+    assert rules.incident.since < 1 and rules.incident.box[0] == person(560, 380)["bbox"][0]
+
+
 def test_someone_who_vanishes_at_the_edge_without_a_splash(rules):
     events = play(rules, [(0, 2, lambda t: [person(280, 400)]), (2, 9, lambda t: [])])
     assert types(events) == ["person_vanished"] and 4.8 <= events[0].t <= 5.4

@@ -70,6 +70,7 @@ seconds, except `server`, which needs a restart. A mistake is named in the app a
 | `rules.down_seconds`, `down_seconds_pond` | How long someone must be down before it is reported: anywhere, and within about 1 m of the water |
 | `rules.edge_notice`, `edge_seconds` | Notice when anyone is right at the water, once per visit; after how long |
 | `rules.vanished_seconds`, `lying_seconds` | Someone gone at the edge, or lying by the pond, for this long |
+| `rules.rough_water` | Share of the water that must move before someone may be thrashing in it |
 | `rules.fish_out_seconds` | Fixed camera only: how long something that left the water must stay out before it is reported |
 | `rules.fish_confidence`, `named_person_confidence` | How sure the find-by-name model must be |
 | `rules.fall_drop` | How far the hips must drop within a second, in body heights, to count as a fall |

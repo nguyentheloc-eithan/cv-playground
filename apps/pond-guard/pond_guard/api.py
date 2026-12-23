@@ -106,7 +106,9 @@ def create_app(config, store, pipeline, alerts, videos):
     @app.post("/api/events/<int:event_id>/ack")
     def ack(event_id):
         name = str((request.get_json(silent=True) or {}).get("name", "")).strip()[:40]
-        return store.ack(event_id, name or "?") or fail(404, "no such event")
+        row = store.ack(event_id, name or "?")
+        pipeline.answered(row)
+        return row or fail(404, "no such event")
 
     @app.post("/api/events/<int:event_id>/review")
     def review(event_id):

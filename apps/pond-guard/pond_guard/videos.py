@@ -19,7 +19,8 @@ import numpy as np
 
 from .motion import Motion
 from .rules import Rules
-from .vision import draw, fit, jpeg, mark, vote
+from .vision import draw, draw_incident, fit, jpeg, mark, vote
+from .waves import Waves
 
 log = logging.getLogger("pond_guard.videos")
 SIZE = 1280                 # longest side while working
@@ -94,7 +95,7 @@ class Videos(threading.Thread):
         (home / "first.jpg").write_bytes(jpeg(first, 85))
         item = {"id": video_id, "name": re.sub(r"[\x00-\x1f/\\]", " ", name).strip()[:120] or "Video",
                 "created": time.time(), "state": "queued", "progress": 0, "error": None, "warnings": [],
-                "events": [], "water": None, **info}
+                "events": [], "water": None, "in_water": None, **info}
         with self.lock:
             self.items[video_id] = item
         self._save(item)
@@ -124,7 +125,7 @@ class Videos(threading.Thread):
             if self.get(video_id)["state"] in ("queued", "running"):
                 raise VideoError("Video này đang được xử lý.", 409)
             item = self.items[video_id]
-            item.update(state="queued", progress=0, error=None, warnings=[], events=[], water=None)
+            item.update(state="queued", progress=0, error=None, warnings=[], events=[], water=None, in_water=None)
         self._save(item)
         self.jobs.put(video_id)
         return dict(item)
@@ -233,7 +234,7 @@ class Videos(threading.Thread):
 
     def _process(self, item):
         home = self.folder / item["id"]
-        motion = Motion()
+        motion, waves = Motion(), Waves()
         samples = self._samples(home / "source")
         masks = [self._water(s) for s in samples]
         moving = self._moving(samples, masks)
@@ -279,11 +280,14 @@ class Videos(threading.Thread):
                     events += rules.on_objects(t, objects) + rules.on_people(t, people) + rules.on_things(t, things)
                 if not moving:                  # everything moves in a moving picture
                     events += rules.on_motion(t, blobs, motion.activity)
-                picture = draw(frame.copy(), 1, rules, t)
+                events += rules.on_waves(t, waves.update(t, frame, rules.water))
+                picture = draw_incident(draw(frame.copy(), 1, rules, t), 1, rules, t)
+                if rules.incident:
+                    item["in_water"] = {"since": round(rules.incident.since, 2), "seen": round(rules.incident.seen, 2), "now": round(t, 2)}
                 for e in events:
                     mark(picture, e.box)
                     item["events"].append({"type": e.type, "level": e.level, "t": round(e.t, 2), "detail": e.detail})
-                    self.alarm(e, picture, video=item["name"])
+                    self.alarm(e, picture, video=item["name"], video_id=item["id"], at=round(e.t, 2))
                 if events or n % 10 == 0:
                     preview = home / "preview.part"
                     preview.write_bytes(jpeg(picture, 75))

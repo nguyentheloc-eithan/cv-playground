@@ -77,6 +77,18 @@ Three even clips (fall-10, fall-20, adl-10) had been looked at before the rule c
 - **Edge notice:** in IMG_9135 it comes at 0.85 s, 0.8 s before the baby is reported in the water.
 - **Vanished at the edge:** the 40 daily-activity clips of UR Fall with a made-up pond in three places gave 1 false alarm in 120 runs. A real person going under without a splash has not been tested.
 
+**23 December 2026, two recordings of real accidents at rockery ponds.** These two and the calm ponds were used to choose the limits, so this is not an independent test.
+
+| Recording | Before | Now |
+|---|---|---|
+| Child already in the water when it starts, two children on the bank | One alarm at 1.2 s, for the wrong child: one on the bank | Notice for the child on the bank; alarm for the water at 5.3 s, kept until the end |
+| Adult and child fall in at about 23.5 s | False alarm at 1.8 s; real one at 26.5 s | Real one at 24.4 s; no false urgent alarm |
+
+- **No model sees the child.** A head or an arm shows for moments. The person, pose and find-by-name models gave nothing, also on enlarged pictures and with names such as "head", "arm" and "drowning person"; at very low limits, ponds with only fish scored higher.
+- **The water does show it.** Share of the surface that changes: 37-55% with someone thrashing, at most 35% in the ponds with only fish. The margin is thin and must be measured at the real pond.
+- **Their place is not known.** Six ways to locate the strongest movement were right in 0-9% of the pictures, and colour patches in 28-38%.
+- **Not covered:** someone who sinks without moving the water and was not seen at the edge before.
+
 ## Metrics
 
 | Metric | Definition |

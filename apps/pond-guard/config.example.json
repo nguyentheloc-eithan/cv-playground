@@ -49,6 +49,7 @@
     "small_area": 0.0002,
     "large_area": 0.0035,
     "splash": 0.12,
+    "rough_water": 0.37,
     "cooldown_seconds": 30
   },
   "uploads": {

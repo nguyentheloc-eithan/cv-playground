@@ -48,6 +48,7 @@ Starting values, all kept in configuration.
 
 | Event | Rule | Common confusion |
 |---|---|---|
+| Someone thrashing, not seen | More than 37% of the water surface changes for 3 s (0.7 s when it was calm just before), and a person was seen in the last minute. Without a person: only a notice | Rain, wind, many fish fighting for food |
 | Someone at the edge | A person within 0.3 body heights of the water for about 1 s; a notice, once per visit | Feeding the fish |
 | Child near the water | Recognised as a child within about 1.5 m, no adult beside them. Works only when the model names the child, which it often does not | Adults seen from far away |
 | Person vanishes at the edge | Was at the edge, away from the picture's border, then not seen by either model for 3 s; no splash needed. Fixed camera only | Going behind a rock |
@@ -74,6 +75,10 @@ stateDiagram-v2
   Falling --> WaterAlert: enters water
   Down --> WaterAlert: enters water
 ```
+
+### Someone in the water: the alarm does not end by itself
+
+A drowning person is out of sight most of the time, and someone else on the bank can look like the one who was saved. So once anyone may be in the water, nothing the camera sees ends the alarm. It counts the time, shows the newest picture and keeps the siren and Telegram going until a person presses "Đã đưa lên bờ an toàn" (twice) or "Báo nhầm". It cannot be muted. When no model sees the person, no place is claimed: the whole pond is outlined in red as the area to search.
 
 ## Alerts
 

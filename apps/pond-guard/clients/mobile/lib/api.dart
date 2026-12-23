@@ -23,6 +23,10 @@ class PondEvent {
       ackedBy = j['acked_by'] as String?,
       correct = j['correct'] as bool?;
 
+  /// Someone may be under water: loud until a person says that everyone is out.
+  bool get inWater =>
+      const {'person_in_water', 'person_vanished', 'unknown_in_water', 'struggle_in_water'}.contains(type);
+
   final int id;
   final String type;
   final bool urgent;

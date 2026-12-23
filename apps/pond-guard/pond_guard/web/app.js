@@ -8,11 +8,13 @@ const EVENTS = {
   person_fall: 'Có người té ngã', person_fall_pond: 'Có người té gần mép ao', person_in_water: 'Có người rơi xuống ao',
   person_at_edge: 'Có người ở sát mép nước', child_near_water: 'Trẻ em ở gần mặt nước', person_vanished: 'Người biến mất ở mép nước', person_down: 'Có người nằm cạnh ao',
   water_not_found: 'Không nhận ra mặt nước, hiện chỉ báo được người té ngã',
+  struggle_in_water: 'Có thể có người đang vùng vẫy dưới nước', water_rough: 'Mặt ao động mạnh bất thường',
   unknown_in_water: 'Vật lớn rơi xuống ao, có thể là người', animal_in_water: 'Động vật rơi xuống ao',
   object_in_water: 'Có vật rơi xuống ao', fish_out: 'Cá nhảy ra ngoài', test: 'Báo động thử',
   camera_offline: 'Mất kết nối camera', camera_frozen: 'Hình camera bị đứng', camera_covered: 'Camera bị che hoặc quá tối',
   engine_offline: 'Bộ nhận diện không chạy',
 };
+const IN_WATER = ['person_in_water', 'person_vanished', 'unknown_in_water', 'struggle_in_water'];     // stays until someone says they are out
 const CLASSES = { bird: 'chim', cat: 'mèo', dog: 'chó', 'sports ball': 'bóng', bottle: 'chai' };
 const STATES = { uploaded: 'Đã dừng', queued: 'Đang chờ', done: 'Xong', failed: 'Lỗi' };
 
@@ -58,8 +60,12 @@ function eventList(events, onPick) {
     el(onPick ? 'button' : 'div', onPick ? { type: 'button', onclick: () => onPick(e) } : {},
       el('b', { textContent: e.when }),
       el('span', { textContent: title(e), className: e.level === 'urgent' ? 'urgent-text' : '' }),
-      el('span', { textContent: e.level === 'urgent' ? 'Khẩn cấp' : 'Báo thường', className: 'muted' })))));
+      el('span', { textContent: e.note ?? (e.level === 'urgent' ? 'Khẩn cấp' : 'Báo thường'), className: 'muted' })))));
 }
+
+/** What is known about someone in the water of a video, or null. */
+const waterText = v => v.in_water && `Có thể có người dưới nước: phát hiện lúc ${clock(v.in_water.since)}, đã ít nhất ${clock(v.in_water.now - v.in_water.since)}, chưa ai xác nhận đã lên bờ.` +
+  (v.in_water.now - v.in_water.seen > 2 ? ' AI không nhìn thấy rõ người, hãy tìm trong toàn bộ ao, kể cả ngoài viền đỏ.' : '');
 
 function welcome() {
   const drop = el('div', { className: 'drop' },
@@ -98,13 +104,16 @@ function stoppedPage(v) {
 function runningPage(v) {
   const preview = el('img', { alt: 'Hình đang phân tích', src: `/api/videos/${v.id}/first.jpg` });
   const bar = el('progress', { max: 1, value: v.progress }), text = el('p', { role: 'status' }), list = el('div');
+  const danger = el('p', { className: 'danger', hidden: true });
   const page = el('section', {},
-    el('h1', { textContent: v.name }), text, bar, el('div', { className: 'view' }, preview),
+    el('h1', { textContent: v.name }), text, bar, danger, el('div', { className: 'view' }, preview),
     el('div', { className: 'bar' }, button('Dừng', () => act(async () => { await api(`videos/${v.id}/cancel`, 'POST'); await refresh(); }))),
     el('h2', { textContent: 'Đã phát hiện' }), list);
   page.update = now => {
     bar.value = now.progress;
     text.textContent = now.state === 'queued' ? 'Đang chờ video trước xong…' : `Đang phân tích: ${Math.round(now.progress * 100)}%`;
+    danger.hidden = !now.in_water;
+    danger.textContent = waterText(now) ?? '';
     if (now.progress > 0) {
       const next = new Image();                 // swap only when loaded, so the picture does not flicker
       next.onload = () => { preview.src = next.src; };
@@ -120,7 +129,12 @@ function resultPage(v) {
   const player = el('video', { src: `/api/videos/${v.id}/result.mp4?${v.events.length}-${Date.now()}`, controls: true, muted: true, playsInline: true });
   const jump = e => { player.currentTime = Math.max(0, e.t - 2); player.play(); player.scrollIntoView({ block: 'nearest' }); };
   const events = v.events.map(e => ({ ...e, when: clock(e.t) })), needle = el('i');
-  const track = el('div', { className: 'track' }, needle, ...events.map(e => {
+  const span = v.in_water && el('span');            // how long someone was in the water
+  if (span) {
+    span.style.left = `${100 * v.in_water.since / Math.max(v.seconds, 1)}%`;
+    span.style.right = `${Math.max(0, 100 - 100 * v.in_water.now / Math.max(v.seconds, 1))}%`;
+  }
+  const track = el('div', { className: 'track' }, span, needle, ...events.map(e => {
     const b = el('button', { type: 'button', className: e.level, title: `${e.when} ${title(e)}`, onclick: () => jump(e) });
     b.setAttribute('aria-label', b.title);
     b.style.left = `${Math.min(99, 100 * e.t / Math.max(v.seconds, 1))}%`;
@@ -131,6 +145,7 @@ function resultPage(v) {
   return el('section', {},
     el('h1', { textContent: v.name }),
     el('p', { textContent: events.length ? `Phát hiện ${events.length} sự kiện, ${urgent} khẩn cấp. Bấm vào sự kiện để xem.` : 'Không phát hiện sự kiện nào trong video này.' }),
+    v.in_water ? el('p', { className: 'danger', textContent: waterText(v) }) : null,
     el('p', { className: 'muted', textContent: v.water ? 'Đường viền xanh là mặt nước do AI tự tìm.' :
       'Không thấy mặt nước trong video, nên chỉ kiểm tra người té ngã.' }),
     ...v.warnings.map(w => el('p', { className: 'note', textContent: w })),
@@ -162,7 +177,7 @@ function cameraPage() {
 }
 
 // ---------------------------------------------------------------- alarm
-let newest = null, open = [], sound = null, siren = null;
+let shown = null, newest = null, open = [], sound = null, siren = null;
 
 // Browsers allow sound only after a click or key press on the page.
 for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => {
@@ -195,28 +210,68 @@ function checkAlarm(events) {
   $('alarm').hidden = !open.length;
   document.title = open.length ? `⚠ ${title(open[0])}` : 'Pond Guard';
   if (!open.length) { clearInterval(siren); siren = null; return; }
-  if (known.has(open[0].id)) return;
+  followWater(open[0]);
+  if (known.has(open[0].id) && shown === open[0].id) return;
   const e = open[0], urgent = e.level === 'urgent';
+  shown = e.id;
   $('alarm').className = urgent ? '' : 'notice';
-  $('alarm-ok').textContent = urgent ? 'Đã thấy, tắt còi' : 'Đã thấy';
+  askAgain(false);
+  $('alarm-false').hidden = !IN_WATER.includes(e.type);
   $('alarm-title').textContent = title(e);
   $('alarm-note').textContent = `${e.detail.video ? `Trong video ${e.detail.video}` : status.camera.name}, ${new Date(e.time * 1000).toLocaleTimeString('vi-VN')}` +
     (open.length > 1 ? `. Còn ${open.length - 1} cảnh báo khác.` : '');
   $('alarm-picture').hidden = !e.snapshot;
-  if (e.snapshot) $('alarm-picture').src = `/api/events/${e.id}/snapshot.jpg`;
+  if (e.snapshot && !IN_WATER.includes(e.type)) $('alarm-picture').src = `/api/events/${e.id}/snapshot.jpg`;
   $('alarm-ok').focus();
   beep(urgent);
   if (urgent) siren ??= setInterval(beep, 1000, true);
 }
-$('alarm-ok').addEventListener('click', () => act(async () => {
+/** Someone is in the water: how long already, and the newest picture with their place, not only the first one. */
+function followWater(e) {
+  const inWater = IN_WATER.includes(e.type);
+  $('alarm-water').hidden = !inWater;
+  if (!inWater) return;
+  const v = videos.find(v => v.id === e.detail.video_id), running = v?.state === 'running';
+  $('alarm-water').textContent = v?.in_water ? waterText(v) : e.detail.video ? 'Chưa ai xác nhận người đó đã lên bờ.' :
+    `Đã ít nhất ${clock(Date.now() / 1000 - e.time)}, chưa ai xác nhận đã lên bờ. Đến ngay. Cấp cứu: 115.`;
+  const live = !e.detail.video && status.camera.state === 'online';
+  const src = running ? `/api/videos/${v.id}/preview.jpg?${v.progress}` : live ? `/api/snapshot.jpg?${Date.now()}` :
+    v?.state === 'done' && v.in_water ? `/api/videos/${v.id}/preview.jpg?end` : `/api/events/${e.id}/snapshot.jpg`;
+  if (followWater.src === src) return;
+  followWater.src = src;
+  const next = new Image();                     // swap only when loaded, so the picture does not flicker
+  next.onload = () => { $('alarm-picture').src = next.src; $('alarm-picture').hidden = false; };
+  next.src = src;
+}
+
+/** Ending the alarm for someone in the water takes two presses, so that nobody ends it by accident. */
+function askAgain(on) {
+  clearTimeout(askAgain.timer);
+  askAgain.on = on;
+  const e = open[0];
+  $('alarm-ok').textContent = on ? 'Chắc chắn mọi người đã lên bờ? Bấm lần nữa' :
+    IN_WATER.includes(e?.type) ? 'Đã đưa lên bờ an toàn' : e?.level === 'urgent' ? 'Đã thấy, tắt còi' : 'Đã thấy';
+  if (on) askAgain.timer = setTimeout(askAgain, 5000, false);
+}
+
+function answer(wrong) {
+  if (!wrong && !askAgain.on && open.some(e => IN_WATER.includes(e.type))) return askAgain(true);
+  act(async () => {
   const seen = open;
   open = [];
+  shown = null;
   $('alarm').hidden = true;
   clearInterval(siren);
   siren = null;
-  await Promise.all(seen.filter(e => e.level === 'urgent').map(e => api(`events/${e.id}/ack`, 'POST', { name: 'Website' })));
+  await Promise.all(seen.filter(e => e.level === 'urgent').map(async e => {
+    await api(`events/${e.id}/ack`, 'POST', { name: 'Website' });
+    if (wrong) await api(`events/${e.id}/review`, 'POST', { correct: false });
+  }));
   await refresh();
-}));
+  });
+}
+$('alarm-ok').addEventListener('click', () => answer(false));
+$('alarm-false').addEventListener('click', () => answer(true));
 
 // ---------------------------------------------------------------- state
 let page = null;

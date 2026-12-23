@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../app_state.dart';
 import '../labels.dart';
 import '../main.dart';
@@ -14,22 +17,50 @@ class AlarmPage extends StatefulWidget {
 }
 
 class _AlarmPageState extends State<AlarmPage> {
-  bool _busy = false;
+  bool _busy = false, _sure = false;
   String? _error;
+  Timer? _doubt;
 
+  /// Someone in the water comes before everything else.
+  PondEvent get _event {
+    final urgent = widget.state.urgent;
+    return urgent.firstWhere((e) => e.inWater, orElse: () => urgent.first);
+  }
+
+  @override
+  void dispose() {
+    _doubt?.cancel();
+    super.dispose();
+  }
+
+  /// Ending the alarm for someone in the water takes two presses, so that nobody ends it by accident.
   Future<void> _answer({required bool falseAlarm}) async {
-    setState(() => _busy = true);
+    if (_event.inWater && !falseAlarm && !_sure) {
+      setState(() => _sure = true);
+      _doubt = Timer(const Duration(seconds: 5), () => setState(() => _sure = false));
+      return;
+    }
+    _doubt?.cancel();
+    setState(() {
+      _busy = true;
+      _sure = false;
+    });
     try {
-      await widget.state.accept(widget.state.urgent.first, falseAlarm: falseAlarm);
+      await widget.state.accept(_event, falseAlarm: falseAlarm);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
     if (mounted) setState(() => _busy = false);
   }
 
+  static String _elapsed(DateTime since) {
+    final s = DateTime.now().difference(since).inSeconds.clamp(0, 359999);
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final state = widget.state, event = state.urgent.first, more = state.urgent.length - 1;
+    final state = widget.state, event = _event, more = state.urgent.length - 1;
     const white = TextStyle(color: Colors.white, fontSize: 16);
     return Material(
       color: urgentRed,
@@ -64,6 +95,11 @@ class _AlarmPageState extends State<AlarmPage> {
                             '${event.type == 'test' ? 'Đây là báo động thử.' : 'Đến ngay. Cấp cứu: 115.'}',
                             style: white,
                           ),
+                          if (event.inWater)
+                            Text(
+                              'Đã ít nhất ${_elapsed(event.time)}, chưa ai xác nhận đã lên bờ.',
+                              style: white.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
+                            ),
                           if (more > 0) Text('Còn $more báo động khác.', style: white),
                           const SizedBox(height: 16),
                           if (event.hasSnapshot)
@@ -93,14 +129,21 @@ class _AlarmPageState extends State<AlarmPage> {
                       textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                     ),
                     onPressed: _busy ? null : () => _answer(falseAlarm: false),
-                    child: const Text('Tôi đang tới'),
+                    child: Text(
+                      !event.inWater
+                          ? 'Tôi đang tới'
+                          : _sure
+                          ? 'Mọi người đã lên bờ? Bấm lần nữa'
+                          : 'Đã đưa lên bờ an toàn',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       for (final (label, action) in [
                         ('Báo nhầm', _busy ? null : () => _answer(falseAlarm: true)),
-                        (state.muted ? 'Đã tắt tiếng' : 'Tắt tiếng', state.muted ? null : state.mute),
+                        if (!event.inWater)
+                          (state.muted ? 'Đã tắt tiếng' : 'Tắt tiếng', state.muted ? null : state.mute),
                       ])
                         Expanded(
                           child: TextButton(

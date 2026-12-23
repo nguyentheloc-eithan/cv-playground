@@ -29,7 +29,8 @@ def clean_water(mask):
     """Close gaps left by fish and reflections, drop specks. Nothing left means there is no pond."""
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
     count, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
-    keep = [i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] >= MIN_WATER * mask.size]
+    largest = stats[1:, cv2.CC_STAT_AREA].max(initial=0)       # small islands elsewhere are glass, shade or a screen
+    keep = [i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] >= max(MIN_WATER * mask.size, 0.1 * largest)]
     return np.isin(labels, keep).astype(np.uint8) * 255
 
 
@@ -104,10 +105,13 @@ def draw(picture, k, rules, t):
     """Draw the water found, people and objects on `picture`, which is `k` times the size the rules work in."""
     if rules is None:
         return picture
-    if rules.water is not None:
-        scale = np.array([picture.shape[1] / rules.water.shape[1], picture.shape[0] / rules.water.shape[0]])
-        outlines, _ = cv2.findContours(rules.water, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
-        cv2.polylines(picture, [(o * scale).astype(np.int32) for o in outlines], True, BLUE, 2, cv2.LINE_AA)
+    # Someone is in there but not seen: the whole pond is the place to search.
+    search = rules.incident and (not rules.incident.box or t - rules.incident.seen >= 2)
+    area = rules.search_area() if search else rules.water
+    if area is not None:
+        scale = np.array([picture.shape[1] / area.shape[1], picture.shape[0] / area.shape[0]])
+        outlines, _ = cv2.findContours(area, cv2.RETR_EXTERNAL if search else cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.polylines(picture, [(o * scale).astype(np.int32) for o in outlines], True, RED if search else BLUE, 4 if search else 2, cv2.LINE_AA)
     for p in rules.people:
         if t - p.seen < 0.7:
             x, y, w, h = (int(v * k) for v in p.box)
@@ -123,6 +127,25 @@ def draw(picture, k, rules, t):
             x, y, w, h = (int(v * k) for v in f["bbox"])
             cv2.rectangle(picture, (x, y), (x + w, y + h), RED if out else BLUE, 2)
             cv2.putText(picture, "fish", (x, max(14, y - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, WHITE, 1, cv2.LINE_AA)
+    return picture
+
+
+def draw_incident(picture, k, rules, t):
+    """Someone is in the water: say so on every picture, and where they were last seen. After a moving camera has
+    turned away the old place means nothing, so then only the banner stays."""
+    who = rules.incident if rules else None
+    if who is None:
+        return picture
+    w, unit = picture.shape[1], max(0.5, picture.shape[1] / 1100)
+    seconds, unseen = int(t - who.since), t - who.seen
+    if who.box and (unseen < 1 or not rules.moving):
+        x, y, bw, bh = (int(v * k) for v in who.box)
+        cv2.rectangle(picture, (x, y), (x + bw, y + bh), RED, max(2, w // 240))
+        if unseen >= 2:
+            cv2.putText(picture, "last seen here", (x, max(int(60 * unit), y - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.6 * unit, RED, 2, cv2.LINE_AA)
+    text = f"IN THE WATER {seconds // 60}:{seconds % 60:02d}"
+    cv2.rectangle(picture, (0, 0), (w, int(44 * unit)), RED, -1)
+    cv2.putText(picture, text, (int(14 * unit), int(31 * unit)), cv2.FONT_HERSHEY_SIMPLEX, unit, WHITE, max(2, round(2 * unit)), cv2.LINE_AA)
     return picture
 
 

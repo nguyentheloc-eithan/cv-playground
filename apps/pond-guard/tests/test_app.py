@@ -89,3 +89,19 @@ def test_status_has_no_secrets(parts):
     config.data["camera"]["password"] = "hidden-pass"
     text = client.get("/api/status").text
     assert "hidden-pass" not in text and config.data["server"]["token"] not in text
+
+
+def test_only_a_person_ends_an_alarm_for_someone_in_the_water(parts):
+    config, store, alerts, client = parts
+    from pond_guard.rules import Event, Rules
+    cells = client.application.view_functions["ack"].__closure__
+    pipeline = next(c.cell_contents for c in cells if isinstance(c.cell_contents, Pipeline))
+    pipeline.rules = Rules(config.data["rules"], None, 100, 100)
+    pipeline.rules.emit([], Event("struggle_in_water", "urgent", 1.0))
+    row = store.add("struggle_in_water", "urgent", {})
+    alerts._deliver([0, config.data["alerts"]["max_repeats"] + 5, row])
+    assert len(alerts.queue) == 1               # never gives up
+    client.post(f"/api/events/{store.add('fish_out', 'normal', {})['id']}/ack", json={"name": "A"})
+    assert pipeline.rules.incident is not None
+    client.post(f"/api/events/{row['id']}/ack", json={"name": "A"})
+    assert pipeline.rules.incident is None

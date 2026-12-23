@@ -11,6 +11,8 @@ const _events = <String, (String, IconData)>{
   'person_down': ('Có người nằm cạnh ao', Icons.personal_injury),
   'water_not_found': ('Không nhận ra mặt nước', Icons.visibility_off),
   'person_in_water': ('Có người rơi xuống ao', Icons.pool),
+  'struggle_in_water': ('Có thể có người đang vùng vẫy dưới nước', Icons.pool),
+  'water_rough': ('Mặt ao động mạnh bất thường', Icons.waves),
   'unknown_in_water': ('Vật lớn rơi xuống ao, có thể là người', Icons.warning_rounded),
   'animal_in_water': ('Động vật rơi xuống ao', Icons.pets),
   'object_in_water': ('Có vật rơi xuống ao', Icons.water_drop),

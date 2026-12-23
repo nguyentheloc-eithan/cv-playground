@@ -10,8 +10,9 @@ import requests
 
 from .camera import Camera
 from .motion import Motion
-from .rules import Rules
-from .vision import Engines, draw, fit, jpeg, mark, vote
+from .rules import IN_WATER, Rules
+from .vision import Engines, draw, draw_incident, fit, jpeg, mark, vote
+from .waves import Waves
 
 log = logging.getLogger("pond_guard")
 
@@ -73,17 +74,18 @@ class Pipeline:
 
     # ---- loops
     def _motion_loop(self):
-        camera, motion, seq, kept = None, None, 0, 0.0
+        camera, motion, waves, seq, kept = None, None, None, 0, 0.0
         while True:
             if camera is not self.camera:
-                camera, motion, seq = self.camera, Motion(), 0
+                camera, motion, waves, seq = self.camera, Motion(), Waves(), 0
             got = camera.wait_next(seq)
             if not got:
                 continue
             frame, t, seq = got
             blobs = motion.update(t, frame)
+            rough = waves.update(t, frame, self.water)
             with self.lock:
-                events = self._rules_for(frame).on_motion(t, blobs, motion.activity)
+                events = self._rules_for(frame).on_motion(t, blobs, motion.activity) + self.rules.on_waves(t, rough)
             live, clips = self.config.data["live"], self.config.data["clips"]
             if t - kept >= 0.9 / live["fps"]:
                 kept = t
@@ -192,6 +194,14 @@ class Pipeline:
         self.alerts.send(row)
         return row
 
+    def answered(self, row):
+        """Someone accepted an alarm. For a person in the water that means: everyone is out."""
+        still = [e for e in self.store.open_urgent() if e["type"] in IN_WATER and not e["detail"].get("video")]
+        if row and row["type"] in IN_WATER and not still:
+            with self.lock:
+                if self.rules:
+                    self.rules.incident = None
+
     def _save_clip(self, event_id, t):
         cfg = self.config.data["clips"]
         frames = [f for f in list(self.ring) if t - cfg["before_seconds"] <= f[0] <= t + cfg["after_seconds"]]
@@ -224,6 +234,7 @@ class Pipeline:
                 small = fit(frame, cfg["max_width"]).copy()
                 with self.lock:
                     draw(small, small.shape[1] / frame.shape[1], self.rules, t)
+                    draw_incident(small, small.shape[1] / frame.shape[1], self.rules, t)
                 self.live = camera, number, jpeg(small, cfg["jpeg_quality"])
             return self.live[1], self.live[2]
 
