@@ -14,7 +14,8 @@ Map<String, dynamic> event({String? ackedBy}) => {
   'snapshot': false, 'clip': false, 'acked_by': ackedBy, 'acked_at': null, 'correct': null, //
 };
 
-Map<String, dynamic> status(List<Object> urgent) => {
+Map<String, dynamic> status(List<Object> urgent, {int latest = 0}) => {
+  'latest_event': latest,
   'water_found': true,
   'camera': {'name': 'Ao', 'state': 'online', 'message': '', 'problem': null, 'fps': 25, 'width': 1280, 'height': 720},
   'engines': {'pose': 'ok', 'objects': 'ok'},
@@ -57,9 +58,64 @@ void main() {
     expect(api.status(), throwsA(isA<ApiError>().having((e) => e.message, 'message', contains('Token'))));
   });
 
+  testWidgets('a new fish event becomes a notice for a while, old ones do not', (tester) async {
+    var latest = 4;
+    Map<String, dynamic> fish(int id) => {...event(), 'id': id, 'type': 'fish_out', 'level': 'normal'};
+    final state = AppState()
+      ..api = Api(
+        'x',
+        't',
+        client: MockClient(
+          (r) async => json(r.url.path == '/api/events' ? [fish(5), fish(4)] : status([], latest: latest)),
+        ),
+      );
+    await state.refresh();
+    expect(state.notices, isEmpty);
+    latest = 5;
+    await state.refresh();
+    await state.refresh();
+    expect([for (final e in state.notices) e.id], [5]);
+    await tester.pump(const Duration(seconds: 16));
+    expect(state.notices, isEmpty);
+  });
+
+  test('a video is sent whole, with its name and progress', () async {
+    late http.Request got;
+    final shares = <double>[];
+    final api = Api(
+      'x',
+      't',
+      client: MockClient((r) async {
+        got = r;
+        return http.Response(
+          jsonEncode({
+            'id': 'a', 'name': 'ao.mov', 'state': 'queued', 'progress': 0, 'error': null, 'water': null, //
+            'warnings': <String>[], 'events': <Object>[], 'in_water': null, //
+          }),
+          201,
+        );
+      }),
+    );
+    final parts = Stream.fromIterable([
+      [1, 2],
+      [3, 4],
+    ]);
+    final video = await api.upload('ao cá.mov', parts, 4, shares.add);
+    expect(video.busy, isTrue);
+    expect(got.bodyBytes, [1, 2, 3, 4]);
+    expect(got.url.queryParameters['name'], 'ao cá.mov');
+    expect(shares, [0.5, 1]);
+  });
+
   testWidgets('someone in the water: no mute, two presses, sent with the name', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     Object? sent;
-    var urgent = <Object>[event()];
+    final answered = <String>[];
+    var urgent = <Object>[
+      event(),
+      {...event(), 'id': 6},
+    ];
     final state = AppState()
       ..name = 'Lộc'
       ..status = PondStatus.fromJson(status(urgent))
@@ -67,11 +123,14 @@ void main() {
         'x',
         't',
         client: MockClient((r) async {
-          if (r.url.path == '/api/events/7/ack') {
+          if (r.url.path.endsWith('/ack')) {
             sent = jsonDecode(r.body);
+            answered.add(r.url.path);
             urgent = [];
             return json(event(ackedBy: 'Lộc'));
           }
+          if (r.url.path.endsWith('.jpg')) return http.Response('', 404);
+          if (r.url.path == '/api/events') return json([]);
           return json(status(urgent));
         }),
       );
@@ -88,9 +147,10 @@ void main() {
     await tester.tap(find.text('Đã đưa lên bờ an toàn'));
     await tester.pump();
     expect(sent, isNull);
-    await tester.tap(find.text('Mọi người đã lên bờ? Bấm lần nữa'));
+    await tester.tap(find.text('Chắc chắn? Bấm lần nữa'));
     await tester.pumpAndSettle();
     expect(sent, {'name': 'Lộc'});
+    expect(answered, ['/api/events/7/ack', '/api/events/6/ack']); // the same emergency, answered once
     expect(find.text('yên'), findsOneWidget);
   });
 }

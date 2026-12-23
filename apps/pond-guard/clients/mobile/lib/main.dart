@@ -5,9 +5,9 @@ import 'pages/alarm_page.dart';
 import 'pages/events_page.dart';
 import 'pages/home_page.dart';
 import 'pages/settings_page.dart';
-
-const pond = Color(0xFF0C5563);
-const urgentRed = Color(0xFFC4351A);
+import 'pages/videos_page.dart';
+import 'labels.dart';
+import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,23 +20,19 @@ class PondGuardApp extends StatelessWidget {
   const PondGuardApp({super.key, required this.state});
   final AppState state;
 
-  ThemeData _theme(Brightness brightness) => ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: pond, brightness: brightness, error: urgentRed, onError: Colors.white),
-    inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-  );
-
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Pond Guard',
-    theme: _theme(Brightness.light),
-    darkTheme: _theme(Brightness.dark),
+    debugShowCheckedModeBanner: false,
+    theme: pondTheme(),
     // The alarm sits above every page and dialog.
     builder: (context, child) => ListenableBuilder(
       listenable: state,
       builder: (context, _) => Stack(
         children: [
           child!,
-          if (state.urgent.isNotEmpty) AlarmPage(key: ValueKey(state.urgent.first.id), state: state),
+          if (state.notices.isNotEmpty) Notices(state: state),
+          if (state.urgent.isNotEmpty) AlarmPage(state: state),
         ],
       ),
     ),
@@ -45,9 +41,7 @@ class PondGuardApp extends StatelessWidget {
       builder: (context, _) {
         if (!state.loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         if (state.api == null) {
-          return Scaffold(
-            body: SafeArea(child: SettingsPage(state: state)),
-          );
+          return Scaffold(body: SettingsPage(state: state));
         }
         return Shell(state: state);
       },
@@ -68,27 +62,71 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: switch (_tab) {
-        0 => HomePage(state: widget.state),
-        1 => EventsPage(state: widget.state),
-        _ => SettingsPage(state: widget.state),
-      },
-    ),
+    body: switch (_tab) {
+      0 => HomePage(state: widget.state, openVideos: () => setState(() => _tab = 1)),
+      1 => VideosPage(state: widget.state),
+      _ => EventsPage(state: widget.state),
+    },
     bottomNavigationBar: NavigationBar(
       selectedIndex: _tab,
       onDestinationSelected: (i) => setState(() => _tab = i),
       destinations: const [
-        NavigationDestination(icon: Icon(Icons.videocam_outlined), selectedIcon: Icon(Icons.videocam), label: 'Ao cá'),
-        NavigationDestination(icon: Icon(Icons.history), label: 'Sự kiện'),
+        NavigationDestination(icon: Icon(Icons.water_outlined), selectedIcon: Icon(Icons.water), label: 'Ao'),
         NavigationDestination(
-          icon: Icon(Icons.settings_outlined),
-          selectedIcon: Icon(Icons.settings),
-          label: 'Cài đặt',
+          icon: Icon(Icons.video_library_outlined),
+          selectedIcon: Icon(Icons.video_library),
+          label: 'Video',
         ),
+        NavigationDestination(icon: Icon(Icons.history), label: 'Sự kiện'),
       ],
     ),
   );
+}
+
+/// Fish, objects and faults: one small card above the tabs. They all stay in the list of events.
+class Notices extends StatelessWidget {
+  const Notices({super.key, required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = state.notices.first, more = state.notices.length - 1;
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 76),
+          child: Material(
+            elevation: 8,
+            color: raised,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(eventIcon(e), color: amber),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      '${shortTitle(e)}${more > 0 ? ' (+$more)' : ''}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => [...state.notices].forEach(state.closeNotice),
+                    child: const Text('Đã thấy'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Runs an action and shows its error at the bottom of the page.
