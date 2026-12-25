@@ -5,6 +5,8 @@ Nothing here talks to a device.
 """
 import re
 
+from . import insights
+
 STATE_POINTS = {"ok": 1.0, "partial": 0.5, "missing": 0.0}
 SERIAL = ("modbus_rtu", "serial", "can", "canopen", "nmea")
 RAW = ("tcp", "udp", "serial", "can")
@@ -45,23 +47,86 @@ def choose_protocol(profile, platform, given=None):
     return max(options)[1] if options else None
 
 
+def rank_kinds(profile, platform):
+    """Kinds of device the documents point to, likeliest first, as (weight, name).
+
+    Counting words is not enough: a motor with a status LED mentions "LED" more often than "motor". So a kind also has to be able
+    to do its job with the commands that were found."""
+    out = []
+    for k in profile["kinds"]:
+        if k["name"] not in platform["kinds"]:
+            continue
+        required = [c for c in capabilities(profile, platform["kinds"][k["name"]]) if c["required"]]
+        fit = sum(bool(c["found"]) for c in required) / len(required) if required else 0
+        out.append((bool(k.get("defined")), k["mentions"] * (0.5 + fit), k["name"]))
+    return sorted(out, key=lambda k: (not k[0], -k[1]))                      # the document's own definition wins
+
+
 def choose_kind(profile, platform, given=None):
     if given in platform["kinds"]:
         return given
-    return next((k["name"] for k in profile["kinds"] if k["name"] in platform["kinds"]), "other")
+    ranked = rank_kinds(profile, platform)
+    return ranked[0][2] if ranked else "other"
+
+
+def _words(text):
+    return re.sub(r"([a-z])([A-Z])", r"\1 \2", str(text or "")).replace("_", " ")
+
+
+def _match(item, is_field, c):
+    """How well one command or value does what is asked: (points, surely), or None when it cannot be the one."""
+    name = _words(item["name"])
+    text = name if is_field else f"{name} {_words(item.get('address'))}"
+    if c.get("not") and re.search(c["not"], text, re.I):
+        return None
+    in_name = re.search(c["find"], name, re.I)
+    if not in_name and not re.search(c["find"], f"{text} {_words(item.get('description'))}", re.I):
+        return None
+    want, access, unit = c.get("do"), item.get("access"), item.get("unit")
+    if want == "write" and access == "read":                               # a value that can only be read never switches anything
+        return None
+    points, sure = (4 if in_name else 0), bool(in_name)
+    if want and access == want:
+        points += 2
+    elif want and not (is_field and want == "read"):                       # any value can be read, but not every value can be set
+        sure = False
+    if c.get("unit") and unit:
+        if not re.search(c["unit"], unit, re.I):
+            return None
+        points += 3
+    if in_name:
+        points += len(in_name.group()) / max(len(name), 1)                 # "Stop" says it better than "Stop bit of port 2"
+    return points, sure
 
 
 def capabilities(profile, kind):
-    """For each thing the platform asks from this kind of device: the command or value of the device that does it."""
-    texts = [(o, " ".join(re.sub(r"([a-z])([A-Z])", r"\1 \2", str(o.get(k) or "")) for k in ("name", "address", "description"))) for o in profile["operations"]]
-    texts += [(f, f"{f['name']} {f.get('description') or ''}") for f in profile["fields"]]
+    """For each thing the platform asks from this kind of device: the command or value of the device that does it, best first."""
+    items = [(o, False) for o in profile["operations"]] + [(f, True) for f in profile["fields"]]
     out = []
     for c in kind["capabilities"]:
-        # The name says more than the description, so it is tried first.
-        by_name = [i for i, _ in texts if re.search(c["find"], re.sub(r"([a-z])([A-Z])", r"\1 \2", i["name"]).replace("_", " "), re.I)]
-        found = by_name or [i for i, t in texts if re.search(c["find"], t.replace("_", " "), re.I)]
-        out.append({"name": c["name"], "required": bool(c.get("required")), "found": [i["name"] for i in found[:3]], "sources": _cite(found, 1)})
+        fits = [(m, i) for i, is_field in items if (m := _match(i, is_field, c))]
+        if any(m[0] >= 4 for m, _ in fits):                                # the name says more than the description
+            fits = [f for f in fits if f[0][0] >= 4]
+        fits.sort(key=lambda f: -f[0][0])                                  # stable: on a tie the order of the document stays
+        found = [i for _, i in fits]
+        out.append({"name": c["name"], "required": bool(c.get("required")), "found": [*dict.fromkeys(i["name"] for i in found)][:3], "sure": bool(fits) and fits[0][0][1], "sources": _cite(found, 1)})
     return out
+
+
+def _percent(rows):
+    return round(100 * sum(c["earned"] for c in rows) / sum(c["points"] for c in rows)) if rows else 0
+
+
+def total(checks):
+    """(score, score before the limit, why it is limited or None)."""
+    state, raw = {c["key"]: c["state"] for c in checks}, _percent(checks)
+    limits = [(25, "Chưa biết giao thức, nên không quá 25%", state["protocol"] == "missing"),
+              (40, "Chưa có danh sách lệnh, nên không quá 40%", state["commands"] == "missing"),
+              (55, "Nền tảng chưa có driver cho giao thức này, nên không quá 55%", state["driver"] == "missing" and state["protocol"] != "missing"),
+              (60, "Chưa rõ cấu trúc bản tin, nên không quá 60%", state.get("framing") == "missing"),
+              (75, "Chưa rõ cách dừng an toàn, nên không quá 75%", state.get("safety") == "missing")]
+    limit = min((l for l in limits if l[2]), default=None)
+    return (limit[0], raw, limit[1]) if limit and limit[0] < raw else (raw, raw, None)
 
 
 def assess(profile, platform, answers=None, form=None):
@@ -164,23 +229,17 @@ def assess(profile, platform, answers=None, form=None):
         checks[-1]["earned"] = 20 * len(covered) / len(required)
 
     state = {c["key"]: c["state"] for c in checks}
-    percent = lambda rows: round(100 * sum(c["earned"] for c in rows) / sum(c["points"] for c in rows)) if rows else 0
-    raw_score = percent(checks)
-    limits = [(25, "Chưa biết giao thức, nên không quá 25%", state["protocol"] == "missing"),
-              (40, "Chưa có danh sách lệnh, nên không quá 40%", state["commands"] == "missing"),
-              (55, "Nền tảng chưa có driver cho giao thức này, nên không quá 55%", support == "none" and state["protocol"] != "missing"),
-              (60, "Chưa rõ cấu trúc bản tin, nên không quá 60%", state.get("framing") == "missing"),
-              (75, "Chưa rõ cách dừng an toàn, nên không quá 75%", state.get("safety") == "missing")]
-    limit = min((l for l in limits if l[2]), default=None)
-    score = min(raw_score, limit[0]) if limit else raw_score
+    score, raw_score, limit = total(checks)
     level = next(l for l in LEVELS if score >= l[0])
     if level[1] == "ready" and support != "ready":
         level = (80, "possible", "Khả thi cao, cần viết thêm phần driver")
-    result = {"score": score, "before_limit": raw_score, "limit": limit[1] if limit and limit[0] < raw_score else None, "level": level[1], "verdict": level[2],
-              "document_score": percent([c for c in checks if c["group"] == "document"]), "platform_score": percent([c for c in checks if c["group"] == "platform"]),
+    result = {"score": score, "before_limit": raw_score, "limit": limit, "level": level[1], "verdict": level[2],
+              "document_score": _percent([c for c in checks if c["group"] == "document"]), "platform_score": _percent([c for c in checks if c["group"] == "platform"]),
               "name": name, "vendor": profile["device"]["vendor"], "about": profile["device"].get("about"), "kind": kind_name, "kind_title": kind["title"], "protocol": protocol, "protocol_title": ours["title"],
               "checks": checks, "capabilities": caps}
     result["missing"] = sorted((c for c in checks if c["state"] != "ok" and c["ask"]), key=lambda c: c["earned"] - c["points"])
+    result["next"] = insights.next_steps(checks, score)
+    result["doubts"] = insights.doubts(profile, platform, result, answers, form)
     result["needs"] = _needs(profile, ours, protocol, kind, form, state, serial, wireless)
     result["plan"] = _plan(result, ours, support, kind, form, state, serial, raw)
     return result
@@ -239,6 +298,8 @@ def _plan(result, ours, support, kind, form, state, serial, raw):
             build.append(step(f"Nối chức năng “{c['name']}” với {c['found'][0]}.", "Kỹ sư tích hợp"))
         elif c["required"]:
             build.append({"text": f"Nối chức năng “{c['name']}”.", "who": "Kỹ sư tích hợp", "waits": ["Chưa tìm thấy lệnh"]})
+        if c["found"] and not c["sure"]:
+            build[-1]["waits"].append("Kỹ sư xác nhận đúng lệnh")
     if not result["capabilities"]:
         build.append(step("Chọn loại thiết bị, rồi nối từng chức năng với lệnh của thiết bị.", "Kỹ sư tích hợp", ("commands",)))
     build.append(step("Đổi giá trị về đơn vị chung của nền tảng, từ chối giá trị ngoài khoảng cho phép.", "Kỹ sư tích hợp", ("data",)))
@@ -260,8 +321,14 @@ def markdown(project, result):
     where = lambda s: f"{s['document']}{f', trang {s['page']}' if s['page'] else f', dòng {s['line']}' if s['line'] else ''}"
     lines = [f"# {result['name'] or project['name']}: khả năng tích hợp {result['score']}%", "", f"{result['verdict']}. Loại: {result['kind_title']}. Giao thức: {result['protocol_title'] or 'chưa rõ'}.",
              f"Tài liệu đủ {result['document_score']}%, nền tảng sẵn {result['platform_score']}%.", ""]
+    if result["about"]:
+        lines += [f"> {result['about']['text']} ({where(result['about']['source'])})", ""]
     if result["limit"]:
         lines += [f"{result['limit']}.", ""]
+    if result["next"]:
+        lines += ["## Nên làm gì trước", ""] + [f"{i}. {n['title']}: {n['ask']} (điểm lên {n['score']}%)" for i, n in enumerate(result["next"], 1)] + [""]
+    if result["doubts"]:
+        lines += ["## Cần kiểm tra lại", ""] + [f"- {d['text']}{' (' + '; '.join(map(where, d['sources'])) + ')' if d['sources'] else ''}" for d in result["doubts"]] + [""]
     lines += ["## Cách tính", ""] + [f"- {c['title']}: {c['earned']:g}/{c['points']} điểm. {c['found'] or c['missing']}{' (' + '; '.join(map(where, c['sources'])) + ')' if c['sources'] else ''}" for c in result["checks"]]
     lines += ["", "## Còn thiếu, cần hỏi hãng", ""] + ([f"- {c['title']}: {c['ask']}" for c in result["missing"]] or ["- Không thiếu gì."])
     lines += ["", "## Cần chuẩn bị", ""] + [f"- [{'x' if n['done'] else ' '}] {n['title']} ({n['who']}): {n['detail']}" for n in result["needs"]]

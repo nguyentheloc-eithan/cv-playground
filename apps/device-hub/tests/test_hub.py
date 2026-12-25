@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from device_hub import planner, reader as reader_module, thing
+from device_hub import insights, planner, reader as reader_module, thing
 from device_hub.reader import Reader
 from device_hub.server import create_app
 from device_hub.store import Store
@@ -88,6 +88,76 @@ def test_thing_description_invents_no_address():
     assert all(set(x["security"]) <= set(x["securityDefinitions"]) for x in [t])
 
 
+def op(name, access="write", kind="command"):
+    return {"kind": kind, "name": name, "address": name, "access": access, "params": [], "description": None, "source": SRC}
+
+
+def value(name, unit=None, address=None, access=None):
+    return {"name": name, "type": "int", "unit": unit, "address": address, "access": access, "range": None, "description": None, "source": SRC}
+
+
+def found(kind, name, **more):
+    return next(c for c in planner.capabilities(profile(**{"operations": [], "fields": [], **more}), PLATFORM["kinds"][kind]) if c["name"] == name)
+
+
+def test_a_command_is_chosen_by_what_it_does_not_only_by_its_name():
+    assert found("gateway", "Ghi lệnh", operations=[op("GET /reset output", "read", "http")])["found"] == []
+    assert found("light", "Bật và tắt", fields=[value("power_source")])["found"] == []
+    assert found("meter", "Đọc tổng tích lũy", fields=[value("Total power", "W"), value("Total active energy", "kWh")])["found"] == ["Total active energy"]
+    assert found("meter", "Đọc giá trị tức thời", fields=[value("Voltage", "Volts")])["found"] == ["Voltage"]
+    assert found("pan_tilt", "Dừng", operations=[op("Set stop bit of port 2"), op("STOP")])["found"][0] == "STOP"
+
+
+def test_a_control_whose_access_is_unknown_is_not_called_sure():
+    assert not found("light", "Bật và tắt", fields=[value("on")])["sure"]
+    assert found("light", "Bật và tắt", operations=[op("turn on")])["sure"] and found("sensor", "Đọc giá trị đo", fields=[value("temperature")])["sure"]
+
+
+def test_a_motor_with_a_status_led_is_a_motor():
+    kinds = [{"name": "light", "mentions": 24, "source": SRC}, {"name": "motor", "mentions": 21, "source": SRC}]
+    p = profile(kinds=kinds, operations=[op("Goal Velocity"), op("stop")], fields=[value("Moving Status", None, "1", "read")])
+    assert planner.choose_kind(p, PLATFORM) == "motor"
+    assert planner.choose_kind({**p, "kinds": [{**kinds[0], "defined": True}, kinds[1]]}, PLATFORM) == "light"
+
+
+def test_next_steps_promise_the_score_that_the_answers_really_give():
+    p = profile("http", "lock", auth=[], topics={}, operations=[op("unlock"), op("lock"), op("get state", "read")])
+    r = planner.assess(p, PLATFORM)
+    assert r["next"][0]["key"] == "safety"
+    answers = {}
+    for n in r["next"]:
+        answers[n["key"]] = "x"
+        assert n["answerable"] and planner.assess(p, PLATFORM, answers)["score"] == n["score"]
+
+
+def test_next_steps_start_with_the_protocol_and_the_commands():
+    steps = planner.assess(profile(None, "sensor", operations=[], fields=[]), PLATFORM)["next"]
+    assert [n["key"] for n in steps[:2]] == ["protocol", "commands"] and "driver" not in [n["key"] for n in steps]
+
+
+def test_contradictions_are_shown_and_a_clean_profile_has_none():
+    assert planner.assess(profile(), PLATFORM)["doubts"] == []
+    p = profile(fields=[value("Power", "W", "0x0E", "read"), value("Password lock", None, "0x0E", "read")])
+    texts = " ".join(d["text"] for d in planner.assess(p, PLATFORM, {}, {"port": 503, "protocol": "http"})["doubts"])
+    assert "503" in texts and "0x0e" in texts and "HTTP / REST" in texts
+
+
+def test_fleet_ranks_drivers_and_only_offers_scenes_with_both_commands():
+    sensor = planner.assess(profile("zigbee", "sensor", fields=[value("temperature", "C")]), PLATFORM)
+    switch = planner.assess(profile("mqtt", "switch", operations=[op("relay on"), op("state", "read")]), PLATFORM)
+    mute = planner.assess(profile("mqtt", "switch", operations=[], fields=[]), PLATFORM)
+    f = insights.fleet([("1", "S", sensor), ("2", "R", switch), ("3", "M", mute)], PLATFORM)
+    assert [d["protocol"] for d in f["drivers"]] == ["zigbee"] and f["drivers"][0]["gain"] > 0
+    assert [(s["then"]["name"], s["possible"], s["moves"]) for s in f["scenes"]] == [("R", True, True), ("M", False, True)]
+    assert f["scenes"][0]["drivers"] == ["Zigbee"]
+
+
+def test_every_scene_names_things_that_exist():
+    for s in PLATFORM["scenes"]:
+        for end in (s["when"], s["then"]):
+            assert end["capability"] in [c["name"] for c in PLATFORM["kinds"][end["kind"]]["capabilities"]]
+
+
 # The website's API, with the reader core replaced by a stand-in.
 
 class Answer:
@@ -127,6 +197,7 @@ def test_upload_read_answer_export_delete(hub):
     assert client.patch(url, json={"answers": {"test": ""}}, headers=OURS).json["answers"] == {}
     assert client.patch(url, json={"form": {"port": "99999"}}, headers=OURS).status_code == 400
     assert "Meter 1" in client.get(f"{url}/report.md").text and client.get(f"{url}/thing.json").json["title"] == "Meter 1"
+    assert client.get("/api/fleet").json["devices"] == 1
     assert client.get("/api/projects").json[0]["summary"]["score"] == p["result"]["score"]
     assert client.delete(url, headers=OURS).status_code == 204 and client.get(url).status_code == 404
 

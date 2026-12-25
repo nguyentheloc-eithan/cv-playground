@@ -84,6 +84,19 @@ function home() {
     el("div", { class: "row", style: "margin-top:24px" }, el("span", { class: "hint" }, "Thử với tài liệu mẫu:"), sample("gate-lock-openapi.yaml", "Khóa cổng"), sample("pan-tilt-icd.md", "Bệ quay"), sample("air-sensor-brochure.txt", "Tờ quảng cáo cảm biến")));
 }
 
+async function fleet() {
+  const mine = turn, f = await api("/api/fleet");
+  if (mine !== turn) return;
+  document.title = "Toàn bộ thiết bị | Device Hub";
+  const link = (d) => el("a", { href: `#/p/${d.id}` }, d.name);
+  const end = (label, d) => el("p", {}, `${label}: `, link(d), ` · ${d.does.toLowerCase()} `, el("span", { class: "hint" }, d.command ? `${d.command}${d.sure ? "" : " (cần xác nhận)"}` : "chưa thấy lệnh trong tài liệu"));
+  show(el("h1", {}, "Toàn bộ thiết bị"), el("p", { class: "hint" }, `Nhìn chung ${f.devices} thiết bị đã đọc. Đây là gợi ý, không có lệnh nào được gửi đi.`),
+    el("section", { class: "card" }, el("h2", {}, "Nên viết driver nào trước"), f.drivers.length ? f.drivers.map((d) => el("div", { class: "line" }, el("div", { class: "row between" }, el("h3", {}, d.title), el("span", { class: "gain" }, `+${d.gain} điểm, ${d.devices.length} thiết bị`)),
+      d.devices.map((x) => el("p", {}, link(x), " ", el("span", { class: "hint" }, `${x.before}% → ${x.after}%`))))) : el("p", { style: "margin-top:8px" }, "Không có thiết bị nào đang chờ driver.")),
+    el("section", { class: "card" }, el("h2", {}, "Kịch bản tự động có thể làm"), f.scenes.length ? f.scenes.map((s) => el("div", { class: "line" }, el("div", { class: "row between" }, el("h3", {}, s.title), s.possible ? s.drivers.length ? el("span", { class: "state partial" }, "! Chờ driver") : s.when.sure && s.then.sure ? state("ok") : el("span", { class: "state partial" }, "! Cần xác nhận") : state("missing")), end("Khi", s.when), end("Thì", s.then),
+      s.drivers.length > 0 && el("p", { class: "hint" }, `Cần driver trước: ${s.drivers.join(", ")}.`), s.note && el("p", { class: "hint" }, `${s.note}.`), s.moves && el("p", { class: "hint" }, "Thiết bị này có thể gây tai nạn: phải thử an toàn trước khi để chạy tự động."))) : el("p", { style: "margin-top:8px" }, "Chưa có cặp thiết bị nào khớp. Thêm ví dụ một cảm biến và một công tắc.")));
+}
+
 function checkLine(c, full) {
   const line = el("div", { class: "line" }, el("div", { class: "row between" }, el("h3", {}, c.title), el("span", { class: "row" }, full && el("span", { class: "hint" }, `${+c.earned.toFixed(1)} / ${c.points} điểm`), state(c.state))),
     c.found && el("p", {}, c.found), c.missing && el("p", { class: "hint" }, c.missing), full && el("p", { class: "hint" }, c.why), c.sources.length > 0 && el("div", {}, c.sources.map(source)));
@@ -98,17 +111,19 @@ function answerBox(c) {
 
 const VIEWS = {
   ""(r) {
-    const worst = r.missing.slice(0, 3);
-    return [el("section", { class: "card" }, el("h2", {}, "Thiết bị là gì"), el("p", { style: "margin-top:8px" }, `${r.kind_title}${r.vendor ? `, ${r.vendor}` : ""}. ${r.protocol_title ? `Điều khiển qua ${r.protocol_title}.` : "Chưa rõ giao thức."}`),
-      r.capabilities.map((c) => el("div", { class: "line row between" }, el("span", {}, c.name, c.required ? "" : el("span", { class: "hint" }, " (không bắt buộc)")), el("span", { class: "row" }, el("span", { class: "hint" }, c.found[0] || ""), c.sources.map(source), state(c.found.length ? "ok" : "missing"))))),
-    worst.length > 0 && el("section", { class: "card" }, el("div", { class: "row between" }, el("h2", {}, "Thiếu quan trọng nhất"), el("a", { href: `#/p/${project.id}/missing` }, `Xem tất cả ${r.missing.length} mục`)), worst.map((c) => checkLine(c))),
+    return [r.next.length > 0 && el("section", { class: "card" }, el("div", { class: "row between" }, el("h2", {}, "Nên làm gì trước"), el("a", { href: `#/p/${project.id}/missing` }, `Xem tất cả ${r.missing.length} mục thiếu`)), el("p", { class: "hint" }, "Xếp theo mức tăng điểm. Điểm tính với giả định các bước phía trên đã xong."),
+        el("ol", { class: "steps" }, r.next.map((n) => el("li", {}, el("div", { class: "row between" }, el("b", {}, n.title), el("span", { class: "gain" }, n.gain > 0 ? `+${n.gain} → ${n.score}%` : `${n.score}%`)), el("div", {}, n.ask, " ", el("span", { class: "hint" }, n.who)))))),
+      r.doubts.length > 0 && el("section", { class: "card" }, el("h2", {}, "Cần kiểm tra lại"), r.doubts.map((d) => el("div", { class: "line" }, el("p", {}, d.text), d.sources.map(source)))),
+      el("section", { class: "card" }, el("h2", {}, "Thiết bị là gì"), el("p", { style: "margin-top:8px" }, `${r.kind_title}${r.vendor ? `, ${r.vendor}` : ""}. ${r.protocol_title ? `Điều khiển qua ${r.protocol_title}.` : "Chưa rõ giao thức."}`),
+      r.about && el("div", { class: "line" }, el("p", {}, `“${r.about.text}”`), el("span", { class: "hint" }, "Nguyên văn trong ", source(r.about.source))),
+      r.capabilities.map((c) => el("div", { class: "line row between" }, el("span", {}, c.name, c.required ? "" : el("span", { class: "hint" }, " (không bắt buộc)")), el("span", { class: "row" }, el("span", { class: "hint" }, c.found[0] || ""), c.sources.map(source), c.found.length && !c.sure ? el("span", { class: "state partial" }, "! Cần xác nhận") : state(c.found.length ? "ok" : "missing"))))),
     el("section", { class: "card" }, el("h2", {}, "Tài liệu đã đọc"), el("ul", { class: "files" }, project.files.map((f, i) => el("li", {}, el("a", { href: `/api/projects/${project.id}/documents/${i}`, target: "_blank", rel: "noopener" }, f.name), el("span", { class: "hint" }, size(f.bytes)))))) ];
   },
   plan: (r) => r.plan.map((p, i) => el("section", { class: "card" }, el("h2", {}, `${i + 1}. ${p.title}`), el("p", { class: "hint" }, `Xong khi: ${p.goal}`), el("ol", { class: "steps" }, p.steps.map((s) => el("li", {}, s.text, " ", el("span", { class: "hint" }, s.who), s.waits.length > 0 && el("div", { class: "state partial", style: "white-space:normal" }, `! Đang chờ: ${s.waits.join(", ")}`)))))),
   missing: (r) => [el("section", { class: "card" }, el("h2", {}, "Còn thiếu"), el("p", { class: "hint" }, "Có câu trả lời thì nhập vào, điểm sẽ tính lại ngay. Đừng nhập mật khẩu."), r.missing.length ? r.missing.map((c) => { const l = checkLine(c); l.append(el("p", { style: "margin-top:4px" }, `Hỏi hãng: ${c.ask}`)); if (c.answerable) l.append(answerBox(c)); return l; }) : el("p", { style: "margin-top:12px" }, "Không thiếu gì."),
       r.checks.filter((c) => c.by_user).map((c) => el("div", { class: "line" }, el("div", { class: "row between" }, el("h3", {}, c.title), state("ok")), answerBox(c), el("p", { class: "hint" }, "Bạn đã nhập. Xóa trắng rồi Lưu để bỏ.")))),
     el("section", { class: "card" }, el("h2", {}, "Cần chuẩn bị"), r.needs.map((n) => el("div", { class: "line" }, el("div", { class: "row between" }, el("h3", {}, n.title), n.done ? state("ok") : el("span", { class: "hint" }, n.who)), el("p", { class: "hint" }, n.detail)))),
-    el("section", { class: "card" }, el("h2", {}, "Bổ sung tài liệu"), picker("Đọc thêm", async (body) => { project = await api(`/api/projects/${project.id}/documents`, { method: "POST", body }); route(); }))],
+    el("section", { class: "card" }, el("h2", {}, "Bổ sung tài liệu"), el("div", { class: "row" }, el("span", { class: "hint" }, "Đọc lại các tài liệu đã có:"), el("button", { class: "button", onclick: guard(async () => { project = await api(`/api/projects/${project.id}/documents`, { method: "POST", body: new FormData() }); route(); }) }, "Đọc lại")), picker("Đọc thêm", async (body) => { project = await api(`/api/projects/${project.id}/documents`, { method: "POST", body }); route(); }))],
   data(r) {
     const p = project.profile;
     const table = (title, heads, rows) => rows.length > 0 && el("section", { class: "card" }, el("h2", {}, `${title} (${rows.length})`), el("div", { class: "scroll", tabIndex: 0, role: "region", "aria-label": title }, el("table", {}, el("thead", {}, el("tr", {}, heads.map((h) => el("th", { scope: "col" }, h)))), el("tbody", {}, rows))));
@@ -164,6 +179,7 @@ async function route() {
   const mine = ++turn, [, page, id] = location.hash.split("/");
   clearTimeout(timer);
   sidebar().catch((e) => toast(e.message));
+  if (page === "fleet") { project = null; return fleet().catch((e) => mine === turn && show(el("div", { class: "center" }, el("h1", {}, "Không tải được"), el("p", {}, e.message)))); }
   if (page !== "p") { project = null; document.title = "Device Hub"; return home(); }
   try {
     if (project?.id !== id || project.status !== "ready") project = await api(`/api/projects/${id}`);

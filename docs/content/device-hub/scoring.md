@@ -43,6 +43,20 @@ Some gaps cannot be made up for by other points:
 
 An answer typed in for a missing item counts as covered and is marked "you entered". The app does not check whether it is true.
 
+## How a command is matched to a function
+
+`find` in `platform.yaml` gives the candidates. Then: a read-only item never counts as a control, a value whose unit does not fit is dropped, and `not` removes
+lookalikes such as `power_source` for on/off. A name counts more than a description. A match on the description alone, or a control whose access is unknown,
+still counts in the score but is marked "needs confirmation".
+
+The kind of device is the one the document defines. Without a definition it is the number of mentions, weighted by how many required functions
+of that kind were found. A close second is shown as a doubt.
+
+## What to do first
+
+The steps come from the same arithmetic as the score: each gap is closed in turn and the one that raises the score most comes first. An unknown protocol
+and missing commands always come before the rest. A step assumes its answer is complete and the steps above it are done.
+
 ## Tune it
 
 - What the platform supports and what each kind of device must do: `apps/device-hub/config/platform.yaml`.

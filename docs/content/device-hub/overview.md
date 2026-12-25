@@ -13,9 +13,12 @@ The app shows what the device is, a percentage, what is missing, what is needed,
 |---|---|
 | What it is | Name, maker, kind of device, protocol, and which command does each thing the platform needs |
 | Percentage | A fixed checklist of points. Every point shows its reason and the page it came from ([Scoring](scoring.md)) |
+| What to do first | Up to three steps, each with the score it leads to |
+| Check again | Where documents contradict each other or what was typed, and commands that were matched without certainty |
 | Missing | The gaps, worst first, each with a question ready to send to the maker. Typing in the answer changes the score at once |
 | Needed | Test device, converter, network access, account, safe place to test |
 | Plan | Five phases. A step that waits for missing information says so |
+| All devices | Which missing driver raises the scores most, and which automations two devices could do together |
 | Export | A report, and a draft [W3C Thing Description](https://www.w3.org/TR/wot-thing-description11/) for the integration work |
 
 ## Rules

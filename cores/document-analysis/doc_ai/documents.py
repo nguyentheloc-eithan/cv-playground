@@ -107,29 +107,60 @@ def _pdf(name, data, max_pages):
                 if len(text.strip()) < 20:
                     out.unread.append(number)
             tables = []
-            for t in page.find_tables().tables:
+            found = page.find_tables().tables
+            for t in found:
                 above = page.get_text("text", clip=(0, max(0, t.bbox[1] - 90), page.rect.width, t.bbox[1]))
                 rows = [[_clean(c) for c in row] for row in t.extract()]
                 if len(rows) == 1 and len(rows[0]) > 1:
                     rows += _open_rows(page, t)
                 tables.append(Table(rows, before=above.strip()))
+            for top, rows in _line_tables(page, found):
+                tables.append(Table(rows, before=page.get_text("text", clip=(0, max(0, top - 90), page.rect.width, top)).strip()))
             out.pages.append(Page(number, text, tables))
         return out
+
+
+def _rules(page):
+    """Horizontal lines of a page: (left, right, height)."""
+    return sorted({(round(r.x0), round(r.x1), round(r.y1)) for r in (d["rect"] for d in page.get_drawings()) if r.height < 3 and r.width > 100}, key=lambda r: r[2])
 
 
 def _open_rows(page, table):
     """The rows below the heading of a table drawn with only a few horizontal lines; the finder sees just its heading."""
     x0, _, x1, top = table.bbox
-    lines = [d["rect"].y1 for d in page.get_drawings() if d["rect"].height < 3 and abs(d["rect"].x0 - x0) < 6 and abs(d["rect"].x1 - x1) < 6 and d["rect"].y0 > top + 8]
-    if not lines:
-        return []
+    ends = [y for a, b, y in _rules(page) if abs(a - x0) < 6 and abs(b - x1) < 6 and y > top + 8]
     words = page.get_text("words")
     starts = [min((w[0] for w in words if cell and w[0] >= cell[0] - 1 and w[2] <= cell[2] + 1 and w[1] >= cell[1] - 3 and w[3] <= cell[3] + 3), default=None)
               for cell in table.rows[0].cells]
-    if None in starts:
-        return []
+    return _between(words, x0, x1, top, min(ends), starts) if ends and None not in starts else []
+
+
+def _line_tables(page, found):
+    """Tables the finder misses: three lines of the same width, with the heading between the first two. Gives (top, rows)."""
+    lines, words, out = _rules(page), page.get_text("words"), []
+    while len(lines) >= 3:
+        x0, x1, top = lines.pop(0)
+        same = [y for a, b, y in lines if abs(a - x0) < 6 and abs(b - x1) < 6]
+        if len(same) < 2 or same[0] - top > 45 or any(t.bbox[1] - 6 < same[0] and t.bbox[3] + 6 > top for t in found):
+            continue
+        heading = sorted(w for w in words if w[0] >= x0 - 3 and w[2] <= x1 + 3 and w[1] >= top - 2 and w[3] <= same[0] + 2)
+        starts, right = [], None
+        for w in heading:
+            if right is None or w[0] - right > 9:
+                starts.append(w[0])
+            right = max(right or 0, w[2])
+        if len(starts) < 2:
+            continue
+        rows = _between(words, x0, x1, top, same[0], starts) + _between(words, x0, x1, same[0], same[1], starts)
+        if len(rows) > 1:
+            out.append((top, rows))
+        lines = [r for r in lines if r[2] > same[1]]
+    return out
+
+
+def _between(words, x0, x1, top, bottom, starts):
     rows, heights = [], {}
-    for w in sorted((w for w in words if w[0] >= x0 - 3 and w[2] <= x1 + 3 and w[1] >= top - 1 and w[3] <= min(lines) + 2), key=lambda w: (w[3], w[0])):
+    for w in sorted((w for w in words if w[0] >= x0 - 3 and w[2] <= x1 + 3 and w[1] >= top - 2 and w[3] <= bottom + 2), key=lambda w: (w[3], w[0])):
         y = next((h for h in heights if abs(h - w[3]) < 4), w[3])
         heights.setdefault(y, []).append(w)
     for _, line in sorted(heights.items()):

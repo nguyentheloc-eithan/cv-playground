@@ -45,6 +45,7 @@ Models ran in llama.cpp (build b13710) and had to answer in a fixed JSON form.
 |---|---|---|
 | Qwen3.5-9B reads the whole document | 4 documents, then stopped | Worse than the rules on every one: 3 of 15 in one, with 6 wrong. 8 to 114 seconds each, and longer for a scan |
 | Qwen3.5-9B names the columns of tables the rules cannot read | Second round, with the rules as they were at first contact, and one more document | 394 of 430, **92%**. 42 wrong, 2 invented (one misspelled type). About 10 seconds per table |
+| Qwen3.5-9B names the columns | Third round, all 9 documents unseen, rules frozen | 383 of 433, **88%** (rules alone: 67%). 165 wrong (rules alone: 42), 0 invented. 295 seconds in total, rules alone 6 |
 | Gemma 4 12B names the columns | Not finished | Not measured. It needs 7 GB and pushed this computer into heavy swapping while other programs ran |
 | Qwen3.8-27B | Not run | Needs about 17 GB, too much next to other programs on 24 GB |
 

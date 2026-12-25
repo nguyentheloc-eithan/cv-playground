@@ -7,7 +7,7 @@ import yaml
 from flask import Flask, Response, jsonify, request, send_file, send_from_directory
 from waitress import serve
 
-from . import planner, thing
+from . import insights, planner, thing
 from .reader import Reader
 from .store import Store
 
@@ -100,6 +100,11 @@ def create_app(store, reader, platform):
     @app.get("/api/projects")
     def projects():
         return jsonify([view(p, full=False) for p in store.all()])
+
+    @app.get("/api/fleet")
+    def fleet():
+        ready = [(p, planner.assess(p["profile"], platform, p["answers"], p["form"])) for p in store.all() if p["profile"]]
+        return insights.fleet([(p["id"], r["name"] or p["name"], r) for p, r in ready], platform)
 
     def sent_files():
         files = [(f.filename or "document", f.read()) for f in request.files.getlist("document") if f.filename]

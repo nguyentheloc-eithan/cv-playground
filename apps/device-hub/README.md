@@ -19,7 +19,7 @@ PDF, Word, Excel, CSV, HTML, Markdown, text, OpenAPI, AsyncAPI, proto. English w
 
 ## Set it up for your platform
 `config/platform.yaml` lists what our platform supports and what each kind of device must be able to do. **Its values are assumptions: correct them first,**
-every percentage depends on them. `config/config.yaml` holds the port, the data folder and `use_model`.
+every percentage depends on them. `scenes` at the end of the file lists the automations worth proposing. `config/config.yaml` holds the port, the data folder and `use_model`.
 
 ## API
 | Call | Meaning |
@@ -29,6 +29,7 @@ every percentage depends on them. `config/config.yaml` holds the port, the data 
 | `GET, PATCH, DELETE /api/projects/<id>` | one device; change `form` or `answers`; delete it with its files |
 | `POST /api/projects/<id>/documents` | add documents. Without files: read again |
 | `GET /api/projects/<id>/documents/<n>` | the original file |
+| `GET /api/fleet` | all devices together: which driver to write first, which automations are possible |
 | `GET /api/projects/<id>/report.md`, `thing.json` | the report; a draft W3C Thing Description |
 
 Requests that change something need the header `X-Device-Hub: 1`. There is no login, so the app answers this computer only.
