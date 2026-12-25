@@ -35,7 +35,11 @@ After improving on them, the same rules find 413 of 433 (95%) in the third round
 It does not predict the next document.
 
 The score gives credit when the right protocol is anywhere in the list. The one the app then **chooses** is right for 22 of 23 documents (it takes a CAN motor driver
-for CANopen), and the kind of device for 20 of 23. Both can be corrected by hand in the app.
+for CANopen), and the kind of device for 22 of 23. Both can be corrected by hand in the app.
+
+The kind was right for 20 of 23 until the app also began to check which required functions of a kind it can find. That fixed a servo and a distance
+sensor, both taken for lights because of their LEDs. The one still wrong is Zigbee2MQTT, a gateway taken for a sensor. The change was made while looking at
+these same documents, so 22 of 23 shows that known faults are fixed, not how a new document will do.
 
 ## Local models
 

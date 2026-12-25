@@ -60,7 +60,7 @@
     },
     {
       "id": "device-hub", "kind": "Projects", "title": "Device Hub", "status": "First version",
-      "summary": "Reads the documents of a device and shows what it is, how well it can be integrated, what is missing, and a plan.",
+      "summary": "Reads the documents of a device and shows what it is, how well it can be integrated, what to do first, and what several devices could do together.",
       "groups": [
         { "title": "Start here", "pages": {
           "Overview": "content/device-hub/overview.md",

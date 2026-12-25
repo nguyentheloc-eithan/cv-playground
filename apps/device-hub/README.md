@@ -13,13 +13,30 @@ Needs Python 3.12 or newer. macOS and Linux.
 
 Try it with the three samples on the first page. They are made-up devices ([samples](samples/README.md)).
 
+## What you get
+| Page | Content |
+|---|---|
+| One device | Score, up to three next steps with the score each leads to, contradictions to check, gaps with questions for the maker, commands and data with their page, a plan |
+| **Toàn bộ thiết bị** (all devices) | Which driver to write first, and automations two devices could do together. Only proposals: nothing is run |
+| Downloads | Report (Markdown), draft W3C Thing Description (JSON) |
+
+**"Cần xác nhận"** (needs confirmation) means the command was matched without certainty. Check it against the document first.
+
 ## What you can give it
 PDF, Word, Excel, CSV, HTML, Markdown, text, OpenAPI, AsyncAPI, proto. English works best. Scanned pages need Tesseract, and tables in them are mostly missed.
 **Do not type or upload passwords.** The app needs to know how login works, not the password.
 
 ## Set it up for your platform
 `config/platform.yaml` lists what our platform supports and what each kind of device must be able to do. **Its values are assumptions: correct them first,**
-every percentage depends on them. `scenes` at the end of the file lists the automations worth proposing. `config/config.yaml` holds the port, the data folder and `use_model`.
+every percentage depends on them.
+
+| Part | Holds |
+|---|---|
+| `protocols` | `support`: `ready`, `partial` or `none`, and the driver |
+| `kinds` | functions each kind needs. `find` is the pattern to look for; `do` (read or write), `unit` and `not` rule out lookalikes |
+| `scenes` | automations worth proposing |
+
+After a change, restart the app. `config/config.yaml` holds the port, the data folder and `use_model`.
 
 ## API
 | Call | Meaning |
@@ -38,4 +55,14 @@ Requests that change something need the header `X-Device-Hub: 1`. There is no lo
 ```bash
 .venv/bin/python -m pytest -q
 ```
+
+## Code
+| File | Job |
+|---|---|
+| `device_hub/reader.py`, `store.py` | send documents to the core; keep projects on disk |
+| `device_hub/planner.py` | kind, protocol, command matching, score, needs, plan, report |
+| `device_hub/insights.py` | next steps, contradictions, all devices together |
+| `device_hub/thing.py` | Thing Description export |
+| `device_hub/server.py`, `web/` | API and website |
+
 Design, scoring and measurements: `docs/content/device-hub/`.
