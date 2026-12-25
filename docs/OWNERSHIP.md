@@ -9,7 +9,7 @@ One area, one folder, one team. Today one person holds every role.
 | `area:detection` | `cores/object-detection/` | Drone AI |
 | `area:uav-app` | rest of `apps/uav-defense/` | UAV software |
 | `area:pond-guard` | `apps/pond-guard/`, `cores/pose-estimation/`, `docs/content/pond-guard/` | Pond Guard |
-| `area:doc-ai` (planned) | `cores/document-analysis/` | Document AI |
+| `area:doc-ai` | `cores/document-analysis/`, `apps/device-hub/`, `docs/content/device-hub/` | Document AI |
 
 Apps use an AI module only through its contract, described in that module's `README.md`.
 Each core runs as its own service on its own port, and each app has its own backend: see [SERVICES.md](SERVICES.md).

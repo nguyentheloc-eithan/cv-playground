@@ -1,0 +1,18 @@
+# Registers of the V3 protocol; the ranges (channels 1 to 8) are written as their first address.
+split: held-out
+kind: [switch]
+protocol: modbus_rtu
+settings: {baud_rate: ["4800", "9600", "19200", "38400", "57600", "115200", "128000", "256000"], parity: [none, even, odd], data_bits: ["8"]}
+topics: [checksum, errors, sample]
+fields:
+  "0x0000": ["channels 1.?8 relay addresses", "", ""]
+  "0x00FF": [control all relays, "", ""]
+  "0x0100": ["channels 1.?8 relays toggle", "", ""]
+  "0x01FF": [all relays toggle, "", ""]
+  "0x0200": ["channels 1.?8 relays flash on", "", ""]
+  "0x0400": ["channels 1.?8 relays flash off", "", ""]
+  "0x2000": [uart parameter, "", ""]
+  "0x4000": [device address, "", ""]
+  "0x8000": [software version, "", ""]
+# The worked examples ("Relay 0 on: 01 05 ...") are true commands, but too many to count one by one.
+also_right: ["relay \\d.*|all relays.*|set (the )?(baud|device).*|\\d-\\d on.*", "0?[1356f]|read coil status|read holding register|write single coil|write single register|write multiple coils"]

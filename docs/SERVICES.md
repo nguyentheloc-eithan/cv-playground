@@ -7,7 +7,9 @@ HTTP API, at an address set in the app's config.
 |---|---|---|---|---|
 | Face recognition | `cores/face-recognition` | 8200 | `.venv/bin/python -m face_ai.service` | Solavis backend, Entry Guard MVP |
 | Object detection | `cores/object-detection` | 8300 | `./build/release/uavsd_detection_service --device coreml` | UAV defense web and video apps |
-| Document analysis | `cores/document-analysis` | 8400 (reserved) | planned | |
+| Document analysis | `cores/document-analysis` | 8400 | started by `apps/device-hub/run.sh` | Device Hub |
+| Language model for tables, optional | `cores/document-analysis/models` | 8401 | started by `apps/device-hub/run.sh` | Document analysis |
+| Device Hub | `apps/device-hub` | 8410 | `./run.sh` | browser |
 | Object detection, everyday objects | `cores/object-detection` | 8301 | started by `apps/pond-guard/run.sh` | Pond Guard |
 | Pose estimation and water | `cores/pose-estimation` | 8500 | `.venv/bin/python -m pose_ai.service` | Pond Guard |
 | Pond Guard | `apps/pond-guard` | 8320, open to the home network, token required | `./run.sh` | website, Flutter app |
@@ -22,6 +24,7 @@ HTTP API, at an address set in the app's config.
 | Solavis backend | `face_ai_url` in `solavis/config/recognition.yaml` | `FACE_AI_URL` |
 | Entry Guard MVP | `face_ai_url` in `config/default.yaml` | `FACE_AI_URL` |
 | UAV defense web and video apps | `--detector` | `UAVSD_DETECTION_URL` |
+| Device Hub | `document_ai_url` in `config/config.yaml` | `DOCUMENT_AI_URL` |
 
 A core's own port is in its config: `cores/face-recognition/config/service.yaml`, `cores/object-detection/configs/engine.yaml`.
 

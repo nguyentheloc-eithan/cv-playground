@@ -59,6 +59,23 @@
       ]
     },
     {
+      "id": "device-hub", "kind": "Projects", "title": "Device Hub", "status": "First version",
+      "summary": "Reads the documents of a device and shows what it is, how well it can be integrated, what is missing, and a plan.",
+      "groups": [
+        { "title": "Start here", "pages": {
+          "Overview": "content/device-hub/overview.md",
+          "Run Device Hub": "../apps/device-hub/README.md",
+          "Roadmap": "content/device-hub/roadmap.md" } },
+        { "title": "Research", "pages": {
+          "Research review": "content/device-hub/research.md",
+          "Model comparison": "content/device-hub/model-comparison.md" } },
+        { "title": "Engineering", "pages": {
+          "System design": "content/device-hub/system-design.md",
+          "Data protocol": "content/device-hub/data-protocol.md",
+          "Scoring": "content/device-hub/scoring.md" } }
+      ]
+    },
+    {
       "id": "face-recognition", "kind": "Cores", "title": "Face recognition", "status": "Working",
       "summary": "Finds faces, turns them into vectors and compares them.",
       "groups": [ { "pages": { "Overview": "../cores/face-recognition/README.md", "Models": "../cores/face-recognition/models/README.md" } } ]
@@ -78,8 +95,8 @@
       "groups": [ { "pages": { "Overview": "../cores/pose-estimation/README.md" } } ]
     },
     {
-      "id": "document-analysis", "kind": "Cores", "title": "Document analysis", "status": "Planned",
-      "summary": "Reads hardware documents and describes how to integrate them.",
+      "id": "document-analysis", "kind": "Cores", "title": "Document analysis", "status": "Working",
+      "summary": "Reads hardware documents and lists what they say, with the page of every fact.",
       "groups": [ { "pages": { "Overview": "../cores/document-analysis/README.md" } } ]
     },
     {

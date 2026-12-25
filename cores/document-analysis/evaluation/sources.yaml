@@ -1,0 +1,64 @@
+# Where the test documents come from, downloaded on 25 December 2026.
+sdm120.pdf:
+  url: https://www.eastroneurope.com/images/uploads/products/protocol/SDM120-MODBUS_Protocol.pdf
+  sha256: 9353b6813b2de3bcc85414988c93dee3177d655168123ff5ee194908b30d3f0c
+sdm630.pdf:
+  url: https://www.eastroneurope.com/images/uploads/products/protocol/SDM630_MODBUS_Protocol.pdf
+  sha256: 3968e14300023271c4dcd1acf450b8a1bc06cf961b2231d2b448e8e8c1fc57ee
+tello.pdf:
+  url: https://dl-cdn.ryzerobotics.com/downloads/Tello/Tello%20SDK%202.0%20User%20Guide.pdf
+  sha256: fdba179b2efde3d3dc35e514fe6282b9fc08fb47c90f4aec8961cd278a771633
+tasmota.md:
+  url: https://raw.githubusercontent.com/tasmota/docs/development/docs/MQTT.md
+  sha256: b5c78d0f606a4390a82967ca683856cb6f004177a6b4525b144dfd6af252006a
+odrive-can.rst:
+  url: https://raw.githubusercontent.com/odriverobotics/ODrive/master/docs/can-protocol.rst
+  sha256: 16dbad8e0fb41b435d64b8b424fcd2527ad6b94103e88047d8eb9983a59f32f4
+tfmini.pdf:
+  url: https://cdn.sparkfun.com/assets/5/e/4/7/b/benewake-tfmini-datasheet.pdf
+  sha256: 91650c7bd7198fc2526cb1816495542f3a10f1cf5a615c6edac9af00cff0dfc2
+wled-udp.md:
+  url: https://raw.githubusercontent.com/wled/WLED-Docs/main/docs/interfaces/udp-realtime.md
+  sha256: 05bdea2f5a2302c2f86bdec7c17fe5fb55fd028a44eb31abdf315781ccaceb07
+frigate-mqtt.md:
+  url: https://raw.githubusercontent.com/blakeblackshear/frigate/dev/docs/docs/integrations/mqtt.md
+  sha256: 6d9b6de081879824ab8a4d65ab9c42295af7d12ccca86109e21a5f74aef7213f
+powerwall.md:
+  url: https://raw.githubusercontent.com/vloschiavo/powerwall2/master/README.md
+  sha256: 2a7a57d95e4e8dcee2af4811259977ae70d9eb10924c1961ea45b0c7a9b3b6bf
+ur-rtde.html:
+  url: https://www.universal-robots.com/articles/ur/interface-communication/real-time-data-exchange-rtde-guide/
+  sha256: 6a585acc0e2316f3ae6941f9e9e7c63ec278638aad6ccd21371c1027d49b895a
+labjack-modbus.html:
+  url: https://support.labjack.com/docs/3-1-modbus-map-t-series-datasheet
+  sha256: aab9b8e28c1f561a117bc7e2f39d31860f67dafda57e6280d3ec79e6bc38deef
+dynamixel-xl430.html:
+  url: https://emanual.robotis.com/docs/en/dxl/x/xl430-w250/
+  sha256: 49fed82a3b39539c8c65ee8be23013f06541a209adbeda28612cf269a6d4d52a
+waveshare-relay.html:
+  url: https://www.waveshare.com/wiki/Modbus_RTU_Relay
+  sha256: 69174e3e636d43ab7368abf9bd9d88c666dd9b5707d135017df48cea977695b3
+elgato-light.md:
+  url: https://raw.githubusercontent.com/adamesch/elgato-key-light-api/master/README.md
+  sha256: 905b4eb4137e7dd50fb9e7ccb19591463b0f3f6e56671269adf963fc46dde5d2
+pelco-d.html:
+  url: https://www.commfront.com/pages/pelco-d-protocol-tutorial
+  sha256: a61224ab5677346c7ac3a1014b06bbb32f04c1f59b07c70806abaaad58793f92
+wled-json.md:
+  url: https://raw.githubusercontent.com/wled/WLED-Docs/main/docs/interfaces/json-api.md
+  sha256: 2eb490bb62012adabbc05da37b51895aec6ec63e3149242ce97fae73b7a01acd
+zigbee2mqtt.md:
+  url: https://raw.githubusercontent.com/Koenkk/zigbee2mqtt.io/master/docs/guide/usage/mqtt_topics_and_messages.md
+  sha256: c813b41c62c90352b28ccc4efed850bfaae89f099b0c977421c19d32fa2e5a4d
+eastron-sdm230.pdf:
+  url: https://www.eastroneurope.com/images/uploads/products/protocol/SDM230-MODBUS_Protocol.pdf
+  sha256: 0df6f0d05c55e6a449ed2563bd119719cfa64ed7fb97d11ec19192e6f7dfc1f4
+bosch-bme280.pdf:
+  url: https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf
+  sha256: a2ccdb449fec94380742fe8eec851a11d9bd4142252d332b34682b4deecd7d89
+sdm120-scan.pdf: {scan_of: sdm120.pdf}
+pan-tilt-icd.md: {sample: pan-tilt-icd.md}
+air-sensor-brochure.txt: {sample: air-sensor-brochure.txt}
+openevse.yaml:
+  url: https://raw.githubusercontent.com/OpenEVSE/ESP32_WiFi_V4.x/master/api.yml
+  sha256: ca48517ec7ba82ee4ee714dbf6d1e6ec5f1ba89a4982d16e569a5f908727ccd1

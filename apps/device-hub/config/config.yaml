@@ -1,0 +1,6 @@
+server:
+  host: 127.0.0.1           # this computer only: the app has no login
+  port: 8410
+document_ai_url: http://127.0.0.1:8400   # cores/document-analysis; override with DOCUMENT_AI_URL
+data: data                  # uploaded documents and reports
+use_model: true           # use the local language model for unusual tables when the core has one

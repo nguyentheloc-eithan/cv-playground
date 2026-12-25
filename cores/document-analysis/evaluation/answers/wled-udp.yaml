@@ -1,0 +1,7 @@
+split: dev
+kind: [light]
+protocol: udp
+ports: [19446, 65506, 11988, 21324]
+topics: [timeout, rate]
+operations: ["(udp realtime )?\\(?warls\\)?|1", "drgb|2", "drgbw|3", "dnrgb|4"]
+also_right: ["wled notifier|0", "tpm2\\.net", ".*sound sync.*", "hyperion", "prismatik"]

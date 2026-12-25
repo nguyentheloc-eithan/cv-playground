@@ -1,0 +1,8 @@
+split: dev
+kind: [motor]
+protocol: can
+settings: {}
+topics: [byte_order, heartbeat, rate]
+operations: ["heartbeat|0x0?01", "get encoder estimates|0x09", "get motor error|0x03", "get encoder error|0x04", "get controller error|0x1d", "get sensorless error|0x05", "get encoder count|0x0a", "get iq|0x14",
+  "get sensorless estimates|0x15", "get bus voltage current|0x17"]
+also_right: [".*_rate_ms", "odrive heartbeat message", "encoder estimates"]

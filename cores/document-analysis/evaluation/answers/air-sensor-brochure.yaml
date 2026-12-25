@@ -1,0 +1,6 @@
+split: dev
+kind: [sensor]
+protocol: null        # Wi-Fi is named, but no way for other software to talk to it
+topics: [power]
+operations: []
+also_right_fields: ["dust|co2|humidity"]

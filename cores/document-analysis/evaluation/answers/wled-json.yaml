@@ -1,0 +1,354 @@
+# State, segment and info tables. Names of one or two letters are not counted: they would match almost anything.
+# The sensor table is true as well, but not counted.
+split: held-out
+kind:
+- light
+protocol: http
+topics:
+- text_protocol
+operations:
+- (get |post |get/post )?/json
+- (get |post |get/post )?/json/state
+- (get |post |get/post )?/json/info
+- (get |post |get/post )?/json/si
+- (get |post |get/post )?/json/nodes
+- (get |post |get/post )?/json/eff
+- (get |post |get/post )?/json/fxdata
+- (get |post |get/post )?/json/pal
+- (get |post |get/post )?/json/palx
+- (get |post |get/post )?/json/net
+- (get |post |get/post )?/json/cfg
+- (get |post |get/post )?/json/pins
+- (get |post |get/post )?/json/live
+fields:
+  k0:
+  - bri
+  - ''
+  - ''
+  k1:
+  - transition
+  - ''
+  - ''
+  k2:
+  - psave
+  - ''
+  - ''
+  k3:
+  - pdel
+  - ''
+  - ''
+  k4:
+  - nl\.on
+  - ''
+  - ''
+  k5:
+  - nl\.dur
+  - ''
+  - ''
+  k6:
+  - nl\.mode
+  - ''
+  - ''
+  k7:
+  - nl\.tbri
+  - ''
+  - ''
+  k8:
+  - nl\.rem
+  - ''
+  - ''
+  k9:
+  - udpn\.send
+  - ''
+  - ''
+  k10:
+  - udpn\.recv
+  - ''
+  - ''
+  k11:
+  - udpn\.sgrp
+  - ''
+  - ''
+  k12:
+  - udpn\.rgrp
+  - ''
+  - ''
+  k13:
+  - udpn\.nn
+  - ''
+  - ''
+  k14:
+  - live
+  - ''
+  - ''
+  k15:
+  - lor
+  - ''
+  - ''
+  k16:
+  - time
+  - ''
+  - ''
+  k17:
+  - mainseg
+  - ''
+  - ''
+  k18:
+  - seg
+  - ''
+  - ''
+  k19:
+  - playlist
+  - ''
+  - ''
+  k20:
+  - ledmap
+  - ''
+  - ''
+  k21:
+  - rmcpal
+  - ''
+  - ''
+  k22:
+  - start
+  - ''
+  - ''
+  k23:
+  - stop
+  - ''
+  - ''
+  k24:
+  - starty
+  - ''
+  - ''
+  k25:
+  - stopy
+  - ''
+  - ''
+  k26:
+  - len
+  - ''
+  - ''
+  k27:
+  - grp
+  - ''
+  - ''
+  k28:
+  - spc
+  - ''
+  - ''
+  k29:
+  - col
+  - ''
+  - ''
+  k30:
+  - pal
+  - ''
+  - ''
+  k31:
+  - sel
+  - ''
+  - ''
+  k32:
+  - rev
+  - ''
+  - ''
+  k33:
+  - cct
+  - ''
+  - ''
+  k34:
+  - frz
+  - ''
+  - ''
+  k35:
+  - m12
+  - ''
+  - ''
+  k36:
+  - fxdef
+  - ''
+  - ''
+  k37:
+  - set
+  - ''
+  - ''
+  k38:
+  - rpt
+  - ''
+  - ''
+  k39:
+  - ver
+  - ''
+  - ''
+  k40:
+  - vid
+  - ''
+  - ''
+  k41:
+  - leds
+  - ''
+  - ''
+  k42:
+  - leds\.count
+  - ''
+  - ''
+  k43:
+  - leds\.fps
+  - ''
+  - ''
+  k44:
+  - leds\.rgbw
+  - ''
+  - ''
+  k45:
+  - leds\.wv
+  - ''
+  - ''
+  k46:
+  - leds\.pwr
+  - ''
+  - ''
+  k47:
+  - leds\.maxpwr
+  - ''
+  - ''
+  k48:
+  - leds\.maxseg
+  - ''
+  - ''
+  k49:
+  - leds\.lc
+  - ''
+  - ''
+  k50:
+  - leds\.seglc
+  - ''
+  - ''
+  k51:
+  - str
+  - ''
+  - ''
+  k52:
+  - name
+  - ''
+  - ''
+  k53:
+  - udpport
+  - ''
+  - ''
+  k54:
+  - lip
+  - ''
+  - ''
+  k55:
+  - fxcount
+  - ''
+  - ''
+  k56:
+  - palcount
+  - ''
+  - ''
+  k57:
+  - cpalcount
+  - ''
+  - ''
+  k58:
+  - umpalcount
+  - ''
+  - ''
+  k59:
+  - cpalmax
+  - ''
+  - ''
+  k60:
+  - umpalnames
+  - ''
+  - ''
+  k61:
+  - wifi
+  - ''
+  - ''
+  k62:
+  - wifi\.bssid
+  - ''
+  - ''
+  k63:
+  - wifi\.signal
+  - ''
+  - ''
+  k64:
+  - wifi\.channel
+  - ''
+  - ''
+  k65:
+  - fs\.u
+  - ''
+  - ''
+  k66:
+  - fs\.t
+  - ''
+  - ''
+  k67:
+  - fs\.pmt
+  - ''
+  - ''
+  k68:
+  - ndc
+  - ''
+  - ''
+  k69:
+  - arch
+  - ''
+  - ''
+  k70:
+  - core
+  - ''
+  - ''
+  k71:
+  - lwip
+  - ''
+  - ''
+  k72:
+  - freeheap
+  - ''
+  - ''
+  k73:
+  - uptime
+  - ''
+  - ''
+  k74:
+  - opt
+  - ''
+  - ''
+  k75:
+  - brand
+  - ''
+  - ''
+  k76:
+  - product
+  - ''
+  - ''
+  k77:
+  - mac
+  - ''
+  - ''
+  k78:
+  - deviceid
+  - ''
+  - ''
+  k79:
+  - psrsz
+  - ''
+  - ''
+  k80:
+  - psram
+  - ''
+  - ''
+  k81:
+  - repo
+  - ''
+  - ''
+also_right_fields:
+- on|tt|ps|sb|ib|sc|pl|v|rb|tb|np|id|of|fx|sx|ix|c1|c2|c3|o1|o2|o3|ry|mi|my|tp|lx|ly|i|si|lm|ws|fs|ip|t|m|w|n|type|id|unit|value|name|repeat|end|dur|r
+- bri|_?fs_?|val|error|tc|tm|ts|min|max|u|mac|rssi|ip|vid|n|b

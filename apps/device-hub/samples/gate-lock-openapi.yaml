@@ -1,0 +1,64 @@
+openapi: 3.0.3
+info:
+  title: Lumen Gate Lock GL-20
+  version: 2.1.0
+  description: >-
+    Smart gate lock controller on Ethernet. The lock fails safe: on power loss the bolt opens.
+    A simulator is included in the developer kit. Send a request at least every 30 seconds as a keep-alive.
+  contact:
+    name: Lumen Example Devices
+servers:
+  - url: https://192.168.1.60:8443/api/v2
+security:
+  - token: []
+paths:
+  /lock/state:
+    get:
+      operationId: getLockState
+      summary: Current state of the lock
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LockState' }
+        '401': { description: Token is missing or wrong }
+  /lock/open:
+    post:
+      operationId: unlock
+      summary: Unlock the gate for a number of seconds
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seconds]
+              properties:
+                seconds: { type: integer, minimum: 1, maximum: 60, description: How long the gate stays open in seconds }
+      responses:
+        '202': { description: Accepted }
+        '409': { description: The door is held by the fire alarm }
+  /lock/close:
+    post:
+      operationId: lock
+      summary: Lock the gate now
+      responses:
+        '202': { description: Accepted }
+  /events:
+    get:
+      operationId: listEvents
+      summary: Access events, newest first
+      parameters:
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: Events }
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer }
+  schemas:
+    LockState:
+      type: object
+      properties:
+        state: { type: string, enum: [locked, unlocked, jammed], description: Position of the bolt }
+        door: { type: string, enum: [open, closed], description: Door contact }
+        battery: { type: integer, minimum: 0, maximum: 100, description: Backup battery in percent }

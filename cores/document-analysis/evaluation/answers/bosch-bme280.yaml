@@ -1,0 +1,22 @@
+# A bare chip: it talks I2C or SPI to a circuit board, so there is no protocol our platform could use directly.
+split: held-out
+kind: [sensor]
+protocol: null
+topics: [power]
+operations: []
+fields:
+  "0xFE": [hum_lsb, "", ""]
+  "0xFD": [hum_msb, "", ""]
+  "0xFC": [temp_xlsb, "", ""]
+  "0xFB": [temp_lsb, "", ""]
+  "0xFA": [temp_msb, "", ""]
+  "0xF9": [press_xlsb, "", ""]
+  "0xF8": [press_lsb, "", ""]
+  "0xF7": [press_msb, "", ""]
+  "0xF5": [config, "", ""]
+  "0xF4": [ctrl_meas, "", ""]
+  "0xF3": [status, "", ""]
+  "0xF2": [ctrl_hum, "", ""]
+  "0xE0": [reset, "", ""]
+  "0xD0": [id, "", ""]
+also_right_fields: ["(dig_|calib|osrs|t_sb|filter|spi3w|mode|measuring|im_update|chip_id|press|temp|hum).*"]
