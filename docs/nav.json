@@ -108,6 +108,13 @@
         "Ownership": "OWNERSHIP.md",
         "Services and ports": "SERVICES.md",
         "Cores overview": "../cores/README.md" } } ]
+    },
+    {
+      "id": "infrastructure", "kind": "Workspace", "title": "Infrastructure", "status": "Plan",
+      "summary": "Where everything runs, when to upgrade, and how the server is protected.",
+      "groups": [ { "pages": {
+        "Infrastructure plan": "content/infrastructure/upgrade-plan.md",
+        "Server protection": "content/infrastructure/server-protection.md" } } ]
     }
   ]
 }
