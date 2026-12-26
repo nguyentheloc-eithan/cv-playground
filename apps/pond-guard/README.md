@@ -52,7 +52,15 @@ the app must be installed again every 7 days.
 
 The pond is found automatically a few seconds after the camera starts, and looked for again every minute.
 
-The app rings only while it is open. When it is closed or the phone is locked, only Telegram and the siren reach you.
+- **Ao**: the live picture and whether the pond is being watched right now.
+- **Video**: choose a video from the phone, follow the analysis and play the result.
+- **Sự kiện**: everything reported, with pictures. Mark each one right or wrong.
+- Someone in danger fills the screen in red and rings until answered. Fish and objects only show a small card.
+
+**When the iPhone is locked**, the app is built to keep watching and ring ("Canh cả khi khóa màn hình", on by default):
+allow notifications when asked. It uses more battery, needs the same network as the server, and stops when the app is swiped away
+or the phone restarts; a phone call may also stop it. This has not been tested on a real iPhone yet, so keep Telegram or the siren as
+well. On Android the app rings only while it is open.
 
 ## config.json
 Created on the first start from `config.example.json`, readable only by you and ignored by Git. Changes apply within two

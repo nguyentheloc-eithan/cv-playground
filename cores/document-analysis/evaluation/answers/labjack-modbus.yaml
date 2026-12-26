@@ -1,0 +1,12 @@
+# LabJack T-series: this page explains the map but does not contain it, so the right answer has almost no registers.
+split: dev
+first_seen_as: held-out   # rules-v2 was measured on it before anyone tuned for it
+kind: [gateway, sensor, other]
+protocol: modbus_tcp
+topics: [byte_order]
+operations: []
+fields:
+  "0x0000": ["ain0|ain#.*", "", float32]
+  "0xD73C": [test, "", ""]
+  "0xECEC": [file_io_path_read, "", ""]
+  "0xECEE": [file_io_write, "", ""]

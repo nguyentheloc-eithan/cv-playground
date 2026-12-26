@@ -1,0 +1,13 @@
+split: dev
+kind: [sensor, radar]
+protocol: serial
+settings: {baud_rate: ["115200"], data_bits: ["8"], stop_bits: ["1"], parity: [none]}
+topics: [framing, checksum, rate, power]
+fields:            # no addresses: a stream of 9-byte frames
+  dist_l: [dist_l, "", ""]
+  dist_h: [dist_h, "", ""]
+  strength_l: [strength_l, "", ""]
+  strength_h: [strength_h, "", ""]
+  checksum: ["checksum.*", "", ""]
+  quality: ["raw.?qual.*|original signal quality.*", "", ""]
+also_right_fields: [".*header.*|byte ?\\d.*|reserved.*|dist(ance)?|strength"]

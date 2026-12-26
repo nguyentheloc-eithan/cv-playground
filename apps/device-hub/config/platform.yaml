@@ -1,0 +1,151 @@
+# What OUR platform can already do. Every percentage in the app is measured against this file,
+# so it must tell the truth: change it when a driver is finished.
+# The values below are a first assumption, not a record of finished drivers.
+
+# support: ready   = the driver exists, only settings are needed
+#          partial = the connection exists, a part must be written for each device
+#          none    = nothing exists yet
+protocols:
+  http:       {title: HTTP / REST,  support: ready,   driver: http-client}
+  mqtt:       {title: MQTT,         support: ready,   driver: mqtt-client}
+  modbus_tcp: {title: Modbus TCP,   support: ready,   driver: modbus-client}
+  modbus_rtu: {title: Modbus RTU,   support: partial, driver: modbus-client, need: "Bộ chuyển RS-485 sang Ethernet hoặc USB"}
+  modbus:     {title: "Modbus (chưa rõ RTU hay TCP)", support: partial, driver: modbus-client}
+  rtsp:       {title: RTSP,         support: ready,   driver: video-stream}
+  onvif:      {title: ONVIF,        support: ready,   driver: onvif-camera}
+  websocket:  {title: WebSocket,    support: ready,   driver: http-client}
+  tcp:        {title: TCP riêng của hãng, support: partial, driver: socket, codec: true}
+  udp:        {title: UDP riêng của hãng, support: partial, driver: socket, codec: true}
+  serial:     {title: Cổng nối tiếp,      support: partial, driver: serial, codec: true, need: "Bộ chuyển cổng nối tiếp sang USB hoặc Ethernet"}
+  mavlink:    {title: MAVLink,      support: partial, driver: socket}
+  grpc:       {title: gRPC,         support: partial, driver: http-client}
+  snmp:       {title: SNMP,         support: none}
+  opcua:      {title: OPC UA,       support: none}
+  bacnet:     {title: BACnet,       support: none}
+  can:        {title: CAN,          support: none, codec: true, need: "Bộ chuyển CAN sang USB hoặc Ethernet"}
+  canopen:    {title: CANopen,      support: none, need: "Bộ chuyển CAN sang USB hoặc Ethernet"}
+  nmea:       {title: NMEA 0183,    support: partial, driver: serial, need: "Bộ chuyển cổng nối tiếp sang USB hoặc Ethernet"}
+  coap:       {title: CoAP,         support: none}
+  profinet:   {title: PROFINET,     support: none}
+  ethernetip: {title: EtherNet/IP,  support: none}
+  ble:        {title: Bluetooth LE, support: none, need: "Cổng Bluetooth đặt gần thiết bị"}
+  zigbee:     {title: Zigbee,       support: none, need: "Bộ trung tâm Zigbee"}
+  zwave:      {title: Z-Wave,       support: none, need: "Bộ trung tâm Z-Wave"}
+  lorawan:    {title: LoRaWAN,      support: none, need: "Cổng LoRaWAN và máy chủ mạng"}
+
+# What the platform asks from each kind of device. `find` is a pattern looked for in the command, address, field and description.
+# do: read or write = what the command must do. A read-only value never counts as a control.
+# unit: when the document gives a unit, it must look like this. not: names that look right but are something else.
+# moves: true = the device can hurt someone or break something, so a safe stop is required.
+kinds:
+  drone:
+    title: Drone
+    moves: true
+    capabilities:
+      - {name: Cất cánh, do: write, find: 'take ?off|arm\b', required: true}
+      - {name: Hạ cánh, do: write, find: '\bland(ing)?\b|return to home|\brth\b', required: true}
+      - {name: Di chuyển, do: write, find: '\b(go|move|fly|forward|velocity|goto|waypoint)\b', required: true}
+      - {name: Dừng khẩn cấp, do: write, find: 'emergency|kill|stop motors|\be-?stop\b', required: true}
+      - {name: Đọc trạng thái, do: read, find: 'battery|status|state|attitude|telemetry', required: true}
+      - {name: Hình trực tiếp, find: 'stream|video|rtsp'}
+  drone_detector:
+    title: Thiết bị phát hiện drone
+    capabilities:
+      - {name: Nhận drone phát hiện được, do: read, find: 'detections?|\btargets?\b|\btracks?\b', required: true}
+      - {name: Vị trí của drone, do: read, find: '\blat(itude)?\b|\blon(gitude)?\b|position|azimuth|bearing', required: true}
+      - {name: Trạng thái thiết bị, do: read, find: 'status|state|health', required: true}
+      - {name: Bật và tắt, do: write, find: '\b(start|stop|standby|enable)\b'}
+  camera:
+    title: Camera
+    capabilities:
+      - {name: Hình trực tiếp, find: 'rtsp|stream|\bvideo\b|\blive\b', required: true}
+      - {name: Chụp ảnh, do: write, find: 'snapshot|picture|\bimage\b|jpe?g'}
+      - {name: Quay quét, do: write, find: '\bptz\b|\bpan\b|\btilt\b|\bzoom\b'}
+      - {name: Báo sự kiện, find: 'event|motion|alarm'}
+  pan_tilt:
+    title: Bệ quay quét
+    moves: true
+    capabilities:
+      - {name: Quay tới vị trí, do: write, find: 'move|goto|absolute|azimuth.*(set|turn)|position.*set', required: true}
+      - {name: Dừng, do: write, find: '\bstop\b|halt', required: true}
+      - {name: Đọc vị trí, do: read, find: 'status|get.*position|current position|read.*(azimuth|angle)', required: true}
+      - {name: Về vị trí gốc, do: write, find: '\bhom(e|ing)\b'}
+  lock:
+    title: Khóa / cửa
+    moves: true
+    capabilities:
+      - {name: Mở khóa, do: write, find: 'unlock|open (the )?(door|gate)|release', required: true}
+      - {name: Khóa lại, do: write, find: '\block( the| now|$)|close (the )?(door|gate)', required: true}
+      - {name: Đọc trạng thái, do: read, find: 'state|status', required: true}
+      - {name: Nhật ký ra vào, do: read, find: 'event|log|history'}
+  switch:
+    title: Công tắc / rơ-le
+    moves: true
+    capabilities:
+      - {name: Bật và tắt, do: write, find: 'power|relay|turn ?(on|off)|switch|toggle|coil', not: 'health|reset|power.?(source|low|retain)|address', required: true}
+      - {name: Đọc trạng thái, do: read, find: 'state|status|/power\b', required: true}
+  light:
+    title: Đèn
+    capabilities:
+      - {name: Bật và tắt, do: write, find: 'turn ?(on|off)|^on$|power|switch|toggle', not: 'power.?(source|low|retain|supply)', required: true}
+      - {name: Độ sáng, do: write, find: '\bdim|brightness|\bbri\b|light level', not: 'log.?level'}
+      - {name: Đọc trạng thái, do: read, find: 'state|status|measure|lumens'}
+  meter:
+    title: Đồng hồ đo
+    capabilities:
+      - {name: Đọc giá trị tức thời, do: read, find: 'voltage|current|power|flow|pressure', unit: '^[\d. ]*([kMm]?(V|A|W|VA|VAr|bar|Pa)|volts?|amps?|watts?|m3/h|m³/h|l/min|l/h)$', not: 'demand|\benergy\b', required: true}
+      - {name: Đọc tổng tích lũy, do: read, find: 'energy|total|volume|kwh', unit: 'Wh|VAh|varh|m3$|m³$|^l$|Ah', not: 'demand|reset', required: true}
+      - {name: Số sê-ri, do: read, find: 'serial'}
+  sensor:
+    title: Cảm biến
+    capabilities:
+      - {name: Đọc giá trị đo, do: read, find: 'temperature|humidity|co2|dust|pm2|level|pressure|distance|measure|sensor|value|reading', required: true}
+      - {name: Ngưỡng báo động, find: 'alarm|threshold|limit'}
+  robot:
+    title: Cánh tay robot
+    moves: true
+    capabilities:
+      - {name: Di chuyển, do: write, find: '\b(move|speed|position|target|trajectory)', required: true}
+      - {name: Dừng, do: write, find: '\bstop\b|halt|pause', required: true}
+      - {name: Đọc trạng thái, do: read, find: 'status|state|mode', required: true}
+  motor:
+    title: Động cơ / biến tần
+    moves: true
+    capabilities:
+      - {name: Chạy, do: write, find: '\b(run|start|enable|speed|velocity|move)\b', required: true}
+      - {name: Dừng, do: write, find: '\bstop\b|halt|disable', required: true}
+      - {name: Đọc trạng thái, do: read, find: 'status|state|fault|speed', required: true}
+  climate:
+    title: Điều hòa / nhiệt độ
+    capabilities:
+      - {name: Đặt nhiệt độ, do: write, find: 'set ?point|target.*temp|temperature.*set', required: true}
+      - {name: Đọc nhiệt độ, do: read, find: 'temperature', required: true}
+      - {name: Bật và tắt, do: write, find: 'power|mode|turn ?(on|off)', required: true}
+  radar:
+    title: Radar / lidar
+    capabilities:
+      - {name: Đọc mục tiêu, do: read, find: 'target|track|detection|point', required: true}
+      - {name: Bật và tắt phát, do: write, find: 'transmit|start|stop|standby|scan'}
+  positioning:
+    title: Định vị
+    capabilities:
+      - {name: Đọc tọa độ, do: read, find: 'lat|lon|position|gga|rmc|fix', required: true}
+  gateway:
+    title: Bộ điều khiển / gateway
+    capabilities:
+      - {name: Đọc dữ liệu, do: read, find: 'read|get|status|input|state', required: true}
+      - {name: Ghi lệnh, do: write, find: 'write|set|output|command', required: true}
+  other:
+    title: Thiết bị khác
+    capabilities: []
+
+# Automations worth proposing when both devices are in the hub. Only a proposal: nothing is sent to a device.
+scenes:
+  - {title: Hé cửa thì bật đèn, when: {kind: lock, capability: Đọc trạng thái}, then: {kind: light, capability: Bật và tắt}}
+  - {title: Có chuyển động thì bật đèn, when: {kind: camera, capability: Báo sự kiện}, then: {kind: light, capability: Bật và tắt}}
+  - {title: Cửa mở thì chụp ảnh, when: {kind: lock, capability: Đọc trạng thái}, then: {kind: camera, capability: Chụp ảnh}}
+  - {title: Có chuyển động thì quay camera theo, when: {kind: camera, capability: Báo sự kiện}, then: {kind: pan_tilt, capability: Quay tới vị trí}}
+  - {title: Vượt ngưỡng đo thì đóng hoặc ngắt công tắc, when: {kind: sensor, capability: Đọc giá trị đo}, then: {kind: switch, capability: Bật và tắt}}
+  - {title: Chỉnh điều hòa theo cảm biến, when: {kind: sensor, capability: Đọc giá trị đo}, then: {kind: climate, capability: Đặt nhiệt độ}}
+  - {title: Dùng điện quá mức thì ngắt tải, when: {kind: meter, capability: Đọc giá trị tức thời}, then: {kind: switch, capability: Bật và tắt}, note: Không thay cho aptomat bảo vệ}
+  - {title: Phát hiện drone thì quay camera tới, when: {kind: drone_detector, capability: Vị trí của drone}, then: {kind: pan_tilt, capability: Quay tới vị trí}}

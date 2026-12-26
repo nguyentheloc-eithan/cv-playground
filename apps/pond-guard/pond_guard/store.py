@@ -54,6 +54,10 @@ class Store:
                          (before or 2**62, max(1, min(limit, 200))))[1]
         return [self._event(r) for r in rows]
 
+    def latest(self):
+        """Id of the newest event, so that clients can tell cheaply whether something is new."""
+        return self._run("SELECT COALESCE(MAX(id), 0) FROM event")[1][0][0]
+
     def open_urgent(self):
         """Urgent events nobody has accepted, newest first."""
         rows = self._run(f"SELECT {FIELDS} FROM event WHERE level = 'urgent' AND acked_at IS NULL AND time > ? "

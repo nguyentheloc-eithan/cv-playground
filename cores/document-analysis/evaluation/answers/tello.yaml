@@ -1,0 +1,9 @@
+split: dev
+kind: [drone]
+protocol: udp
+ports: [8889, 8890, 11111]
+host: 192.168.10.1
+auth: [none]
+topics: [text_protocol, errors, safety]
+operations: [command, takeoff, land, streamon, streamoff, emergency, "up\\b.*", "down\\b.*", "left\\b.*", "right\\b.*", "forward\\b.*", "back\\b.*", "cw\\b.*", "ccw\\b.*",
+  "flip\\b.*", "go\\b.*", stop, "curve\\b.*", "jump\\b.*", "speed( .*)?", "rc\\b.*", "wifi ssid.*|wifi", mon, moff, "mdirection.*", "ap\\b.*", "speed\\?", "battery\\?", "time\\?", "wifi\\?", "sdk\\?", "sn\\?"]

@@ -1,0 +1,9 @@
+split: dev
+kind: [switch, sensor, gateway]
+protocol: mqtt
+ports: [1883]
+auth: [password]
+topics: [text_protocol, heartbeat]
+operations: ["cmnd/[^/]+/<command>", "cmnd/[^/]+/power(<x>|\\d)?", "stat/[^/]+/power", "stat/[^/]+/result", "tele/[^/]+/sensor", "tele/[^/]+/lwt", "tele/[^/]+/power_low", "cmnd/[^/]+/status( \\d)?",
+  "cmnd/[^/]+/otaurl", "cmnd/[^/]+/upgrade", "cmnd/[^/]+/buttontopic", "cmnd/[^/]+/buttonretain", "cmnd/[^/]+/topic"]
+also_right: ["stat/[^/]+/status6", "(cmnd|stat)/[^/]+/poweronstate", "%prefix%/%topic%/?", "(info|power|sensor|state|status|switch)retain", "backlog.*", "subscribe.*", unsubscribe, fulltopic.*, "cmnd/.*"]

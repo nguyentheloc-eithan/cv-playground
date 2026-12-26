@@ -16,7 +16,7 @@ const _events = <String, (String, IconData)>{
   'unknown_in_water': ('Vật lớn rơi xuống ao, có thể là người', Icons.warning_rounded),
   'animal_in_water': ('Động vật rơi xuống ao', Icons.pets),
   'object_in_water': ('Có vật rơi xuống ao', Icons.water_drop),
-  'fish_out': ('Cá nhảy ra ngoài', Icons.set_meal),
+  'fish_out': ('Cá nhảy ra ngoài', Icons.arrow_outward),
   'camera_offline': ('Mất kết nối camera', Icons.videocam_off),
   'camera_frozen': ('Hình camera bị đứng', Icons.videocam_off),
   'camera_covered': ('Camera bị che hoặc quá tối', Icons.visibility_off),
@@ -26,10 +26,14 @@ const _events = <String, (String, IconData)>{
 
 const _classes = {'bird': 'chim', 'cat': 'mèo', 'dog': 'chó', 'sports ball': 'bóng', 'bottle': 'chai'};
 
-String eventTitle(PondEvent e) {
-  final title = '${_events[e.type]?.$1 ?? e.type}${e.video == null ? '' : ' trong video ${e.video}'}';
-  return e.objectClass == null ? title : '$title (${_classes[e.objectClass] ?? e.objectClass})';
-}
+String _title(String type, String? thing) =>
+    '${_events[type]?.$1 ?? type}${thing == null ? '' : ' (${_classes[thing] ?? thing})'}';
+
+String shortTitle(PondEvent e) => _title(e.type, e.objectClass);
+String eventTitle(PondEvent e) => '${shortTitle(e)}${e.video == null ? '' : ' trong video ${e.video}'}';
+String videoEventTitle(VideoEvent e) => _title(e.type, e.objectClass);
+
+String minutes(Duration d) => '${d.inMinutes}:${_two(d.inSeconds % 60)}';
 
 IconData eventIcon(PondEvent e) => _events[e.type]?.$2 ?? Icons.info;
 

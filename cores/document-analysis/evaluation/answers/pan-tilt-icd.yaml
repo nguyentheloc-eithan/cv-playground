@@ -1,0 +1,10 @@
+split: dev
+kind: [pan_tilt]
+protocol: tcp
+ports: [5005]
+host: 192.168.0.90
+auth: [none]
+topics: [framing, byte_order, checksum, errors, rate]
+operations: [move_abs, move_rel, stop, home, get_status]
+fields: {azimuth: [azimuth, 0.01 deg, int16], elevation: [elevation, 0.01 deg, int16], speed: [speed, deg/s, uint8], fault: [fault, "", uint8]}
+also_right_fields: [header, command, length, payload, crc]

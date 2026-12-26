@@ -252,5 +252,6 @@ class Pipeline:
             "maintenance_seconds": round(left),
             "config_error": self.config.error,
             "alert_error": self.alerts.error,
+            "latest_event": self.store.latest(),
             "urgent": self.store.open_urgent(),
         }

@@ -231,9 +231,11 @@ function followWater(e) {
   const inWater = IN_WATER.includes(e.type);
   $('alarm-water').hidden = !inWater;
   if (!inWater) return;
+  // Reported more than once: the clock runs from the first report.
+  const first = Math.min(...open.filter(o => IN_WATER.includes(o.type) && o.detail.video_id === e.detail.video_id).map(o => o.time));
   const v = videos.find(v => v.id === e.detail.video_id), running = v?.state === 'running';
   $('alarm-water').textContent = v?.in_water ? waterText(v) : e.detail.video ? 'Chưa ai xác nhận người đó đã lên bờ.' :
-    `Đã ít nhất ${clock(Date.now() / 1000 - e.time)}, chưa ai xác nhận đã lên bờ. Đến ngay. Cấp cứu: 115.`;
+    `Đã ít nhất ${clock(Date.now() / 1000 - first)}, chưa ai xác nhận đã lên bờ. Đến ngay. Cấp cứu: 115.`;
   const live = !e.detail.video && status.camera.state === 'online';
   const src = running ? `/api/videos/${v.id}/preview.jpg?${v.progress}` : live ? `/api/snapshot.jpg?${Date.now()}` :
     v?.state === 'done' && v.in_water ? `/api/videos/${v.id}/preview.jpg?end` : `/api/events/${e.id}/snapshot.jpg`;

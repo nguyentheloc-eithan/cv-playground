@@ -4,112 +4,207 @@ import '../app_state.dart';
 import '../labels.dart';
 import '../live_view.dart';
 import '../main.dart';
+import '../theme.dart';
+import '../watch.dart';
+import 'events_page.dart';
+import 'settings_page.dart';
+
+enum _Mood { good, wait, bad }
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.state});
+  const HomePage({super.key, required this.state, required this.openVideos});
   final AppState state;
+  final VoidCallback openVideos;
 
   /// The one line that matters: is the pond being watched right now?
-  (bool, String, String) _verdict() {
+  (_Mood, String, String) _verdict() {
     final s = state.status;
-    if (state.unreachable) return (false, 'Không liên lạc được máy chủ', state.error!);
-    if (s == null) return (true, 'Đang kết nối…', '');
+    if (state.unreachable) return (_Mood.bad, 'Mất liên lạc', '${state.error!} Ao có thể không được theo dõi.');
+    if (s == null) return (_Mood.wait, 'Đang kết nối', 'Đang tìm máy chủ trong nhà.');
     if (s.cameraState == 'none') {
-      return (
-        true,
-        'Chưa có camera',
-        'Ao chưa được theo dõi. Thử bằng video trên website, hoặc cấu hình camera trong config.json.',
-      );
+      return (_Mood.wait, 'Chưa có camera', 'Ao chưa được theo dõi. Bạn có thể thử hệ thống bằng một video.');
     }
-    if (s.cameraState == 'connecting') return (true, 'Đang mở camera…', '');
+    if (s.cameraState == 'connecting') return (_Mood.wait, 'Đang mở camera', 'Chờ hình đầu tiên.');
     if (s.cameraProblem != null) {
-      return (false, 'Ao không được theo dõi', '${problemText(s.cameraProblem!)}. Kiểm tra camera và config.json.');
+      return (_Mood.bad, 'Ao không được theo dõi', '${problemText(s.cameraProblem!)}. Kiểm tra camera và config.json.');
     }
     if (s.engineOffline) {
-      return (false, 'Có thể bỏ sót người', 'Một bộ nhận diện không chạy. Chạy lại run.sh trên máy chủ.');
+      return (_Mood.bad, 'Có thể bỏ sót người', 'Một bộ nhận diện không chạy. Chạy lại run.sh trên máy chủ.');
     }
     if (s.maintenance > Duration.zero) {
       return (
-        true,
-        'Đang bảo trì ao',
-        'Tạm tắt báo rơi xuống nước, tự bật lại sau ${s.maintenance.inMinutes + 1} phút.',
+        _Mood.wait,
+        'Đang dọn ao',
+        'Tạm không báo người rơi xuống nước. Tự bật lại sau ${s.maintenance.inMinutes + 1} phút.',
       );
     }
-    if (!s.waterFound) return (true, 'Đang tìm mặt nước', 'Hiện mới chỉ kiểm tra người té ngã.');
-    return (true, 'Ao đang được theo dõi', '${s.width}×${s.height}, ${s.cameraFps.round()} hình/giây');
+    if (!s.waterFound) return (_Mood.wait, 'Đang tìm mặt nước', 'Hiện mới chỉ kiểm tra người té ngã.');
+    return (_Mood.good, 'Đang canh ao', 'Người, cá và đồ vật đều được theo dõi.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme, text = Theme.of(context).textTheme;
     final s = state.status, resting = (s?.maintenance ?? Duration.zero) > Duration.zero;
-    final (good, title, detail) = _verdict();
-    final ratio = s?.width == null ? 16 / 9 : s!.width! / s.height!;
+    final (mood, title, detail) = _verdict();
+    final color = switch (mood) {
+      _Mood.good => aqua,
+      _Mood.wait => amber,
+      _Mood.bad => coral,
+    };
+    final noCamera = s == null || s.cameraState == 'none';
+    final top = MediaQuery.paddingOf(context).top;
     return LayoutBuilder(
-      builder: (context, box) => ListView(
+      builder: (context, box) {
+        final ratio = s?.width == null ? 16 / 9 : s!.width! / s.height!;
+        final tall = noCamera
+            ? box.maxHeight * 0.42
+            : (box.maxWidth / ratio + top + 56).clamp(0.0, box.maxHeight * 0.68);
+        return ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            SizedBox(
+              height: tall,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (noCamera)
+                    PondHero(lost: mood == _Mood.bad)
+                  else
+                    Padding(
+                      padding: EdgeInsets.only(top: top + 56),
+                      child: LiveView(api: state.api!),
+                    ),
+                  Positioned(
+                    top: top,
+                    left: 20,
+                    right: 8,
+                    height: 56,
+                    child: Row(
+                      children: [
+                        const Text('Pond Guard', style: section),
+                        const Spacer(),
+                        IconButton(
+                          tooltip: 'Cài đặt',
+                          icon: const Icon(Icons.tune),
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => Scaffold(
+                                appBar: AppBar(),
+                                body: ListenableBuilder(
+                                  listenable: state,
+                                  builder: (_, _) => SettingsPage(state: state),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(title, style: headline.copyWith(color: color)),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(detail, style: const TextStyle(fontSize: 16, height: 1.4, color: mist)),
+                  const SizedBox(height: 20),
+                  if (s != null) _Checks(state: state),
+                  for (final problem in [s?.configError, s?.alertError].nonNulls)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(problem, style: const TextStyle(color: coral)),
+                    ),
+                  const SizedBox(height: 20),
+                  if (noCamera)
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                      icon: const Icon(Icons.play_circle_outline),
+                      label: const Text('Thử bằng video'),
+                      onPressed: s == null ? null : openVideos,
+                    )
+                  else
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                      icon: Icon(resting ? Icons.play_arrow : Icons.cleaning_services_outlined),
+                      label: Text(resting ? 'Theo dõi lại ngay' : 'Dọn ao trong 60 phút'),
+                      onPressed: () => attempt(context, () async {
+                        await state.api!.maintenance(resting ? 0 : 60);
+                        await state.refresh();
+                      }),
+                    ),
+                  if (state.recent.isNotEmpty) ...[
+                    const SizedBox(height: 32),
+                    const Text('Mới nhất', style: section),
+                    const SizedBox(height: 4),
+                    for (final e in state.recent.take(3)) EventRow(api: state.api!, event: e),
+                  ],
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Camera có thể bỏ sót. Vẫn cần rào hoặc lưới che ao và người trông trẻ.',
+                    style: TextStyle(fontSize: 12, height: 1.4, color: mist),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Everything an alarm depends on, at a glance.
+class _Checks extends StatelessWidget {
+  const _Checks({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = state.status!, lost = state.unreachable;
+    final camera = !lost && s.cameraState == 'online' && s.cameraProblem == null;
+    final locked = Watch.supported && state.watching && state.noticesAllowed;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(16)),
+      child: Row(
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.68),
-              child: AspectRatio(
-                aspectRatio: ratio,
-                child: s?.cameraState == 'none'
-                    ? ColoredBox(
-                        color: colors.surfaceContainerHighest,
-                        child: Icon(Icons.videocam_off, size: 56, color: colors.onSurfaceVariant),
-                      )
-                    : LiveView(api: state.api!),
+          for (final (icon, name, value, good) in [
+            (
+              Icons.videocam_outlined,
+              'Camera',
+              camera ? '${s.cameraFps.round()} hình/s' : (s.cameraState == 'none' ? 'Chưa có' : 'Có lỗi'),
+              camera,
+            ),
+            (
+              Icons.visibility_outlined,
+              'AI',
+              lost || s.engineOffline ? 'Có lỗi' : 'Sẵn sàng',
+              !lost && !s.engineOffline,
+            ),
+            (Icons.lock_outline, 'Khi khóa máy', locked ? 'Vẫn reo' : 'Không reo', locked),
+          ])
+            Expanded(
+              child: Column(
+                children: [
+                  Icon(icon, size: 24, color: good ? aqua : amber),
+                  const SizedBox(height: 4),
+                  Text(
+                    value,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, fontFeatures: tabular),
+                  ),
+                  Text(name, style: const TextStyle(fontSize: 12, color: mist)),
+                ],
               ),
             ),
-          ),
-          ColoredBox(
-            color: good ? colors.primaryContainer : colors.error,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              iconColor: good ? colors.onPrimaryContainer : colors.onError,
-              textColor: good ? colors.onPrimaryContainer : colors.onError,
-              leading: Icon(
-                s?.cameraState == 'none'
-                    ? Icons.info
-                    : good
-                    ? (resting ? Icons.cleaning_services : Icons.verified_user)
-                    : Icons.error,
-              ),
-              title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: detail.isEmpty ? null : Text(detail),
-            ),
-          ),
-          for (final problem in [s?.configError, s?.alertError].nonNulls)
-            ListTile(
-              leading: Icon(Icons.warning_amber, color: colors.error),
-              title: Text(problem),
-            ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                FilledButton.tonalIcon(
-                  icon: Icon(resting ? Icons.play_arrow : Icons.cleaning_services),
-                  label: Text(resting ? 'Theo dõi lại ngay' : 'Dọn ao 60 phút'),
-                  onPressed: s == null
-                      ? null
-                      : () => attempt(context, () async {
-                          await state.api!.maintenance(resting ? 0 : 60);
-                          await state.refresh();
-                        }),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: Text(
-              'Camera chỉ giúp người tới nhanh hơn, có thể bỏ sót. Vẫn cần rào hoặc lưới che ao và người trông trẻ.',
-              style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-            ),
-          ),
         ],
       ),
     );

@@ -1,17 +1,16 @@
-# pond_guard
+# Pond Guard app
 
-A new Flutter project.
+Flutter app for iPhone, Android and macOS. How to install and use it: [Pond Guard README](../../README.md).
 
-## Getting Started
+```bash
+flutter analyze
+flutter test
+```
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+| File | What it does |
+|---|---|
+| `lib/app_state.dart` | asks the server for news every 1.5 s, rings, shows notices |
+| `lib/watch.dart` | keeps the app awake while the iPhone is locked |
+| `lib/api.dart` | all requests to the server |
+| `lib/theme.dart` | colors, type and shared pieces |
+| `lib/pages/` | one file per screen |

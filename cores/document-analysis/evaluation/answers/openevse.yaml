@@ -1,0 +1,107 @@
+# Machine-readable: every path and method, listed by a separate small script. Counts many easy points, so also look at the total without it.
+split: held-out
+kind:
+- charger
+- ev_charger
+- meter
+- switch
+protocol: http
+ports:
+- 8080
+auth:
+- basic
+operations:
+- get /status
+- post /status
+- get /ws
+- get /config
+- post /config
+- get /override
+- post /override
+- patch /override
+- delete /override
+- get /claims
+- get /claims/\{client\}
+- post /claims/\{client\}
+- delete /claims/\{client\}
+- get /schedule
+- post /schedule
+- get /schedule/\{id\}
+- post /schedule/\{id\}
+- delete /schedule/\{id\}
+- get /schedule/plan
+- get /logs
+- get /logs/\{index\}
+- get /logs/export
+- get /rfid/users
+- post /rfid/users
+- delete /rfid/users
+- post /login
+- post /logout
+- post /restart
+- get /limit
+- post /limit
+- delete /limit
+- get /loadsharing/peers
+- post /loadsharing/peers
+- put /loadsharing/peers/\{host\}
+- delete /loadsharing/peers/\{host\}
+- get /loadsharing/status
+- get /loadsharing/nonce
+- post /loadsharing/discover
+- get /boost
+- post /boost
+- delete /boost
+- get /notifications
+- post /notifications/ack
+- delete /emeter
+- get /tesla/vehicles
+- get /time
+- post /time
+- get /certificates
+- post /certificates
+- get /certificates/\{id\}
+- delete /certificates/\{id\}
+- get /reset
+- get /apoff
+- get /scan
+- get /divertmode
+- get /shaper
+- get /rfid/add
+- post /settime
+- get /teslaveh
+- get /rapi
+- get /emoncms/describe
+- get /mqtt
+- post /mqtt
+- get /relay/reset
+- get /relay/recovery
+- get /cabletemp
+- post /cabletemp
+- get /claims/target
+- get /energy/raw
+- get /energy/daily
+- get /energy/weekly
+- get /energy/monthly
+- get /energy/annual
+- post /installer/verify
+- post /installer/password
+- post /installer/maxcurrent
+- post /installer/rapi
+- post /update
+- get /migrate/status
+- get /migrate/coredump
+- post /migrate/expand16mb
+- post /sdcard/format
+- get /debug
+- get /debug/console
+- get /debug/heapmap
+- get /debug/crash
+- delete /debug/crash
+- get /debug/crash/raw
+- get /debug/crash/report
+- get /debug/crash/identity
+- post /debug/crash/identity
+- delete /debug/crash/identity
+- get /evse
+- get /evse/console

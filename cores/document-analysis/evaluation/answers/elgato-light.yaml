@@ -1,0 +1,7 @@
+split: held-out
+kind: [light]
+protocol: http
+ports: [9123]
+auth: [none]
+topics: [errors, text_protocol]
+operations: ["(get )?/elgato/lights"]

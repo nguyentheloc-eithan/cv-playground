@@ -1,0 +1,29 @@
+# A sample: the registers printed on pages 2, 4, 5 and 6. Same maker as two development documents, so it is the easiest one here.
+split: held-out
+kind: [meter]
+protocol: modbus_rtu
+settings: {baud_rate: ["1200", "2400", "4800", "9600"], parity: [none, even, odd], stop_bits: ["1", "2"], unit_id: ["1..247"]}
+topics: [errors, checksum, timeout]
+fields:
+  "0x0000": ["phase 1 line to neutral volts", "V", float]
+  "0x0006": ["phase 1 current", "A", float]
+  "0x000C": ["phase 1 power", "W", float]
+  "0x0012": ["phase 1 apparent power", "VA", float]
+  "0x0018": ["phase 1 reactive power", "var", float]
+  "0x001E": ["phase 1 power factor", "", float]
+  "0x0024": ["phase 1 phase angle", "degrees", float]
+  "0x1456": ["maximum system reverse active power demand of tarrif 2", "kW", float]
+  "0x1560": ["tariff1 total active maximum power demand", "W", float]
+  "0x1566": ["tariff 1 l1 maximum current demand", "A", float]
+  "0x156E": ["tariff 2 total active maximum power demand", "W", float]
+  "0x1574": ["tariff 2 l1 maximum current demand", "A", float]
+  "0x000C w": ["pulse output 1 width", "", float]
+  "0x0012 w": ["network parity stop", "", float]
+  "0x0014 w": ["network node", "", float]
+  "0x001C w": ["network baud rate", "", float]
+  "0x0056 w": ["pulse 1 energy type", "", float]
+  "0xF500": ["demand interval", "", float]
+  "0xF910": ["pulse 1 divisor", "", float]
+  "0xF920": ["measurement mode", "", float]
+  "0xF930": ["running time", "", float]
+also_right_fields: [".*(power|demand|energy|current|volt|frequency|kwh|kvarh|tariff|tarrif|time|清除).*"]

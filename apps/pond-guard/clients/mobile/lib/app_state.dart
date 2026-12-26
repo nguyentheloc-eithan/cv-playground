@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'labels.dart';
+import 'watch.dart';
 
 /// Connection, latest status and the alarm. Asks the backend for its status every 1.5 seconds.
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
@@ -17,7 +19,15 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   DateTime _lastGood = DateTime.now();
   Timer? _timer;
   bool _busy = false, _ringing = false;
-  final AudioPlayer _player = AudioPlayer();
+  late final AudioPlayer _player = AudioPlayer(playerId: 'alarm');
+  final Watch _watch = Watch();
+  bool watching = true, noticesAllowed = true; // keep checking while the phone is locked
+  bool _visible = true, _toldLost = false;
+  int? _latest;
+  final Set<int> _told = {};
+  List<PondEvent> recent = const [];
+  final List<PondEvent> notices = []; // fish, objects, faults: shown for a while
+  ({String name, double share})? upload;
 
   /// No answer for a while: the pond may be unwatched and the app cannot know.
   bool get unreachable => error != null && DateTime.now().difference(_lastGood).inSeconds >= 5;
@@ -31,6 +41,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     address = prefs.getString('address') ?? '';
     token = prefs.getString('token') ?? '';
     name = prefs.getString('name') ?? '';
+    watching = prefs.getBool('watching') ?? true;
     if (address.isNotEmpty) {
       api = Api(address, token);
       _start();
@@ -67,7 +78,21 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void _start() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(milliseconds: 1500), (_) => refresh());
+    _latest = null;
+    _keepWatch();
     refresh();
+  }
+
+  Future<void> _keepWatch() async {
+    await _watch.keepAwake(watching); // first: the question about notices may stay unanswered
+    if (watching) noticesAllowed = await _watch.allowNotices();
+    notifyListeners();
+  }
+
+  Future<void> setWatching(bool on) async {
+    watching = on;
+    await (await SharedPreferences.getInstance()).setBool('watching', on);
+    await _keepWatch();
   }
 
   Future<void> refresh() async {
@@ -80,18 +105,77 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       status = next;
       error = null;
       _lastGood = DateTime.now();
+      await _tell(current, next);
     } on ApiError catch (e) {
       if (current == api) error = e.message;
     } finally {
       _busy = false;
     }
+    if (watching) _watch.keepAwake(true); // a phone call may have stopped it
+    if (!_visible && !_toldLost && DateTime.now().difference(_lastGood).inSeconds > 60) {
+      _toldLost = true;
+      _watch.notice(
+        0,
+        'Mất liên lạc với máy chủ',
+        'Điện thoại sẽ không nhận được báo động của ao cho tới khi kết nối lại.',
+      );
+    }
     _ring();
     notifyListeners();
   }
 
-  Future<void> accept(PondEvent event, {bool falseAlarm = false}) async {
-    await api!.ack(event.id, name);
-    if (falseAlarm) await api!.review(event.id, false);
+  /// Notices for what is new: on the lock screen when the app is not visible, otherwise as a card.
+  Future<void> _tell(Api api, PondStatus next) async {
+    if (_toldLost) {
+      _toldLost = false;
+      _watch.clear(0);
+    }
+    if (!_visible) {
+      for (final e in next.urgent.where((e) => _told.add(e.id))) {
+        _watch.notice(e.id, 'KHẨN CẤP: ${eventTitle(e)}', 'Đến ngay. Mở app để xem hình.');
+      }
+    }
+    for (final id in _told.difference({for (final e in next.urgent) e.id})) {
+      _told.remove(id);
+      _watch.clear(id);
+    }
+    final before = _latest;
+    if (before != null && next.latest <= before) return;
+    recent = await api.events();
+    _latest = next.latest; // only now: when asking failed, the next round tries again
+    if (before == null) return;
+    for (final e in recent.where((e) => e.id > before && !e.urgent)) {
+      notices.insert(0, e);
+      Timer(const Duration(seconds: 15), () => closeNotice(e)); // it stays in the list of events
+      if (!_visible) _watch.notice(e.id, eventTitle(e), clock(e.time));
+    }
+  }
+
+  void closeNotice(PondEvent event) {
+    if (notices.remove(event)) notifyListeners();
+  }
+
+  /// Kept here so that it goes on when another page is opened.
+  Future<PondVideo> send(String name, Stream<List<int>> data, int size) async {
+    upload = (name: name, share: 0);
+    notifyListeners();
+    try {
+      return await api!.upload(name, data, size, (share) {
+        if (share < 1 && share - upload!.share < 0.01) return;
+        upload = (name: name, share: share);
+        notifyListeners();
+      });
+    } finally {
+      upload = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> accept(List<PondEvent> events, {bool falseAlarm = false}) async {
+    for (final event in events) {
+      await api!.ack(event.id, name);
+      if (falseAlarm) await api!.review(event.id, false);
+    }
     await refresh();
   }
 
@@ -130,8 +214,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _visible = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
     if (state == AppLifecycleState.resumed) {
-      _lastGood = DateTime.now(); // time asleep is not time without an answer
+      if (!watching) _lastGood = DateTime.now(); // time asleep is not time without an answer
       refresh();
     }
   }
@@ -142,6 +227,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _timer?.cancel();
     api?.close();
     _player.dispose();
+    _watch.dispose();
     super.dispose();
   }
 }

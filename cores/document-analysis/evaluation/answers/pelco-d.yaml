@@ -1,0 +1,8 @@
+split: held-out
+kind: [camera, pan_tilt]
+protocol: serial
+settings: {parity: [none], data_bits: ["8"], stop_bits: ["1"]}
+topics: [checksum, framing]
+operations: [go to preset, set zoom speed, set focus speed, "alarm ack\\.?", ".*pan left.*", ".*pan right.*", ".*tilt up.*", ".*tilt down.*", ".*stop.*"]
+also_right: [".*(iris|focus|zoom|camera on|scan).*"]
+also_right_fields: ["sync.*|camera address.*|command [12].*|data [12].*|checksum.*|pan speed.*|tilt speed.*"]

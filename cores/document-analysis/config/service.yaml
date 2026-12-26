@@ -1,0 +1,14 @@
+service:
+  host: 127.0.0.1
+  port: 8400
+
+limits:
+  file_mb: 40
+  pages: 600
+
+# Optional second reader: a language model in a llama.cpp server on this computer. Nothing leaves the computer.
+assistant:
+  enabled: true        # used only when that server is running
+  url: http://127.0.0.1:8401
+  piece_characters: 14000      # how much text it reads at once
+  timeout_seconds: 600

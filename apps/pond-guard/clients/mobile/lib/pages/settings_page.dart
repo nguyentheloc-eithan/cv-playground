@@ -2,6 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../main.dart';
+import '../theme.dart';
+import '../watch.dart';
+
+class _Welcome extends StatelessWidget {
+  const _Welcome();
+
+  @override
+  Widget build(BuildContext context) => const Stack(alignment: Alignment.center, children: [Ripples(), Fish()]);
+}
 
 /// First start and later changes. Camera settings live in config.json on the server, not here.
 class SettingsPage extends StatefulWidget {
@@ -45,17 +54,21 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme, colors = Theme.of(context).colorScheme;
+    final colors = Theme.of(context).colorScheme;
     final connected = widget.state.api != null;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.fromLTRB(20, connected ? 0 : MediaQuery.paddingOf(context).top, 20, 24),
           children: [
-            Text(connected ? 'Cài đặt' : 'Kết nối Pond Guard', style: text.headlineMedium),
+            if (!connected) const SizedBox(height: 180, child: _Welcome()),
+            Text(connected ? 'Cài đặt' : 'Canh ao cá\nngay từ điện thoại', style: headline),
             const SizedBox(height: 8),
-            const Text('Địa chỉ và token hiện ra trên máy tính khi bạn chạy run.sh. Điện thoại phải cùng mạng Wi-Fi.'),
+            const Text(
+              'Địa chỉ và token hiện ra trên máy tính khi bạn chạy run.sh. Điện thoại phải cùng mạng Wi-Fi.',
+              style: TextStyle(fontSize: 16, height: 1.4, color: mist),
+            ),
             const SizedBox(height: 24),
             TextField(
               controller: _address,
@@ -90,11 +103,25 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             if (connected) ...[
               const SizedBox(height: 40),
-              Text('Báo động', style: text.titleMedium),
+              Text('Báo động', style: section),
               const SizedBox(height: 8),
-              const Text(
-                'App chỉ reo khi đang mở. Khi app đóng hoặc điện thoại khóa, chỉ Telegram và còi tại nhà báo được. '
-                'Bật Telegram trong config.json trên máy chủ.',
+              if (Watch.supported)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Canh cả khi khóa màn hình'),
+                  subtitle: const Text('Reo to kể cả khi máy đang để im lặng. Tốn thêm pin, nên cắm sạc ban đêm.'),
+                  value: widget.state.watching,
+                  onChanged: (on) => attempt(context, () => widget.state.setWatching(on)),
+                ),
+              if (Watch.supported && widget.state.watching && !widget.state.noticesAllowed)
+                Text(
+                  'Chưa được phép gửi thông báo. Mở Cài đặt của iPhone, chọn Pond Guard, bật Thông báo.',
+                  style: TextStyle(color: colors.error),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                '${Watch.supported ? 'Đừng vuốt tắt app: tắt hẳn hoặc khởi động lại máy thì app không reo nữa.' : 'App chỉ reo khi đang mở.'} '
+                'Điện thoại phải còn pin và kết nối được với máy chủ. Hãy bật thêm Telegram trong config.json làm đường báo thứ hai.',
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(

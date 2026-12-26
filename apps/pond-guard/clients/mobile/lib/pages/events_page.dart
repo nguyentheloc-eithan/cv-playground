@@ -7,6 +7,7 @@ import '../api.dart';
 import '../app_state.dart';
 import '../labels.dart';
 import '../main.dart';
+import '../theme.dart';
 
 class EventsPage extends StatefulWidget {
   const EventsPage({super.key, required this.state});
@@ -47,7 +48,7 @@ class _EventsPageState extends State<EventsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final events = _events, api = widget.state.api!, colors = Theme.of(context).colorScheme;
+    final events = _events, api = widget.state.api!;
     if (events == null && _error == null) return const Center(child: CircularProgressIndicator());
     if (events == null || events.isEmpty) {
       return Center(
@@ -67,8 +68,11 @@ class _EventsPageState extends State<EventsPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
-        itemCount: events.length + 1,
-        itemBuilder: (context, i) {
+        padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 20, 0),
+        itemCount: events.length + 2,
+        itemBuilder: (context, row) {
+          if (row == 0) return const PageTitle('Sự kiện');
+          final i = row - 1;
           if (i == events.length) {
             if (_error != null) {
               return ListTile(title: Text(_error!), trailing: const Icon(Icons.refresh), onTap: _load);
@@ -80,46 +84,84 @@ class _EventsPageState extends State<EventsPage> {
               child: Center(child: CircularProgressIndicator()),
             );
           }
-          final e = events[i];
-          final notes = [
-            clock(e.time),
-            if (e.ackedBy != null) '${e.ackedBy} đã nhận',
-            if (e.correct != null) e.correct! ? 'Báo đúng' : 'Báo nhầm',
-          ];
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            leading: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                width: 88,
-                height: 52,
-                child: e.hasSnapshot
-                    ? Image.network(
-                        '${api.url('api/events/${e.id}/snapshot.jpg')}',
-                        headers: api.headers,
-                        fit: BoxFit.cover,
-                        cacheWidth: 264,
-                        errorBuilder: (_, _, _) => Icon(eventIcon(e)),
-                      )
-                    : ColoredBox(color: colors.surfaceContainerHighest, child: Icon(eventIcon(e))),
+          return EventRow(api: api, event: events[i], onBack: _load);
+        },
+      ),
+    );
+  }
+}
+
+class EventRow extends StatelessWidget {
+  const EventRow({super.key, required this.api, required this.event, this.onBack});
+  final Api api;
+  final PondEvent event;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = event;
+    final notes = [
+      clock(e.time),
+      if (e.ackedBy != null) '${e.ackedBy} đã nhận',
+      if (e.correct != null) e.correct! ? 'Báo đúng' : 'Báo nhầm',
+    ];
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => EventPage(api: api, event: e),
+          ),
+        );
+        onBack?.call();
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Preview(
+              url: e.hasSnapshot ? api.url('api/events/${e.id}/snapshot.jpg') : null,
+              headers: api.headers,
+              icon: eventIcon(e),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (e.urgent)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 4),
+                          child: Icon(Icons.warning_rounded, size: 16, color: coral, semanticLabel: 'Khẩn cấp'),
+                        ),
+                      Expanded(
+                        child: Text(
+                          shortTitle(e),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                            color: e.urgent ? coral : foam,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    [...notes, if (e.video != null) 'Video thử'].join(' · '),
+                    style: const TextStyle(fontSize: 12, color: mist, fontFeatures: tabular),
+                  ),
+                ],
               ),
             ),
-            title: Text(
-              eventTitle(e),
-              style: TextStyle(fontWeight: FontWeight.w600, color: e.urgent ? colors.error : null),
-            ),
-            subtitle: Text(notes.join(' · ')),
-            onTap: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => EventPage(api: api, event: e),
-                ),
-              );
-              _load();
-            },
-          );
-        },
+          ],
+        ),
       ),
     );
   }
@@ -220,7 +262,7 @@ class _EventPageState extends State<EventPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(eventTitle(_event))),
+    appBar: AppBar(title: Text(shortTitle(_event))),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -233,7 +275,8 @@ class _EventPageState extends State<EventPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(clock(_event.time)),
+                    Text(clock(_event.time), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                    if (_event.video != null) Text('Từ video ${_event.video}', style: const TextStyle(color: mist)),
                     if (_event.ackedBy != null) Text('${_event.ackedBy} đã nhận'),
                     if (_wait?.isActive ?? false) const Text('Đang lưu clip…'),
                     if (_failed) const Text('Không phát được clip.'),
