@@ -6,24 +6,23 @@ let videos = [], status = null, current = '', upload = null, timer = null, shown
 
 const EVENTS = {
   person_fall: 'Có người té ngã', person_fall_pond: 'Có người té gần mép ao', person_in_water: 'Có người rơi xuống ao',
+  person_at_edge: 'Có người ở sát mép nước', child_near_water: 'Trẻ em ở gần mặt nước', person_vanished: 'Người biến mất ở mép nước', person_down: 'Có người nằm cạnh ao',
+  water_not_found: 'Không nhận ra mặt nước, hiện chỉ báo được người té ngã',
+  struggle_in_water: 'Có thể có người đang vùng vẫy dưới nước', water_rough: 'Mặt ao động mạnh bất thường',
   unknown_in_water: 'Vật lớn rơi xuống ao, có thể là người', animal_in_water: 'Động vật rơi xuống ao',
   object_in_water: 'Có vật rơi xuống ao', fish_out: 'Cá nhảy ra ngoài', test: 'Báo động thử',
   camera_offline: 'Mất kết nối camera', camera_frozen: 'Hình camera bị đứng', camera_covered: 'Camera bị che hoặc quá tối',
   engine_offline: 'Bộ nhận diện không chạy',
 };
+const IN_WATER = ['person_in_water', 'person_vanished', 'unknown_in_water', 'struggle_in_water'];     // stays until someone says they are out
 const CLASSES = { bird: 'chim', cat: 'mèo', dog: 'chó', 'sports ball': 'bóng', bottle: 'chai' };
-const STATES = { uploaded: 'Chưa phân tích', queued: 'Đang chờ', done: 'Xong', failed: 'Lỗi' };
+const STATES = { uploaded: 'Đã dừng', queued: 'Đang chờ', done: 'Xong', failed: 'Lỗi' };
 
 function el(tag, props = {}, ...children) {
   const { data, ...rest } = props;
   const node = Object.assign(document.createElement(tag), rest);
   for (const [k, v] of Object.entries(data ?? {})) node.setAttribute(k, v);
   node.append(...children.filter(c => c != null));
-  return node;
-}
-function svg(tag, attributes) {
-  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attributes)) node.setAttribute(k, v);
   return node;
 }
 const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
@@ -54,90 +53,6 @@ async function act(work) {
   try { return await work(); } catch (e) { toast(e.message); }
 }
 
-// ---------------------------------------------------------------- zone editor
-/** Draw water and bank on a picture. `zones` is changed in place. */
-function zoneEditor(src, zones, changed = () => {}) {
-  let active = 'water', held = null;
-  const img = el('img', { src, alt: 'Hình để vẽ vùng', draggable: false });
-  const layer = svg('svg', { viewBox: '0 0 1 1', preserveAspectRatio: 'none' });
-  const view = el('div', { className: 'view edit' }, img, layer);
-  const at = e => {
-    const r = layer.getBoundingClientRect();
-    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height].map(v => Math.min(1, Math.max(0, v)));
-  };
-  const remove = i => {
-    if (zones[active].length <= 3) return toast('Mỗi vùng cần ít nhất 3 điểm.');
-    zones[active].splice(i, 1);
-    draw(); changed();
-  };
-  function draw(focus) {
-    const box = layer.getBoundingClientRect(), r = 9;
-    layer.replaceChildren();
-    for (const name of ['bank', 'water'])
-      layer.append(svg('polygon', { points: zones[name].join(' '), class: `zone ${name} ${name === active ? 'on' : ''}` }));
-    if (!box.width) return;
-    zones[active].forEach((p, i) => {
-      const dot = svg('ellipse', { cx: p[0], cy: p[1], rx: r / box.width, ry: r / box.height, class: `dot ${active}-dot`,
-        tabindex: 0, role: 'button', 'aria-label': `Điểm ${i + 1}: phím mũi tên để dời, Delete để xóa` });
-      dot.addEventListener('pointerdown', e => {
-        if (e.button) return;
-        held = i;
-        layer.setPointerCapture(e.pointerId);
-        e.stopPropagation();
-      });
-      dot.addEventListener('contextmenu', e => { e.preventDefault(); held = null; remove(i); });
-      dot.addEventListener('dblclick', () => remove(i));
-      dot.addEventListener('keydown', e => {
-        const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-        if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return remove(i); }
-        if (!move) return;
-        e.preventDefault();
-        zones[active][i] = p.map((v, k) => Math.min(1, Math.max(0, v + move[k] * 0.005)));
-        draw(i); changed();
-      });
-      layer.append(dot);
-      if (focus === i) dot.focus();
-    });
-  }
-  layer.addEventListener('pointerdown', e => {              // empty place: a new point on the closest side
-    if (e.button) return;
-    const p = at(e), points = zones[active], ratio = layer.clientHeight / layer.clientWidth;
-    let best = 0, near = Infinity;
-    points.forEach((a, i) => {
-      const b = points[(i + 1) % points.length], dx = b[0] - a[0], dy = (b[1] - a[1]) * ratio;
-      const px = p[0] - a[0], py = (p[1] - a[1]) * ratio, len = dx * dx + dy * dy;
-      const u = len ? Math.min(1, Math.max(0, (px * dx + py * dy) / len)) : 0;
-      const d = Math.hypot(px - u * dx, py - u * dy);
-      if (d < near) { near = d; best = i + 1; }
-    });
-    points.splice(best, 0, p);
-    held = best;
-    layer.setPointerCapture(e.pointerId);
-    draw(); changed();
-  });
-  layer.addEventListener('pointermove', e => {
-    if (held === null) return;
-    zones[active][held] = at(e);
-    draw(); changed();
-  });
-  for (const name of ['pointerup', 'pointercancel']) layer.addEventListener(name, () => { held = null; });
-  img.addEventListener('load', () => draw());
-  new ResizeObserver(() => draw()).observe(view);
-
-  const tabs = [['water', 'Mặt nước'], ['bank', 'Bờ ao']].map(([name, text]) => {
-    const b = button(text, () => {
-      active = name;
-      tabs.forEach(t => t.setAttribute('aria-pressed', t === b));
-      draw();
-    });
-    b.setAttribute('aria-pressed', name === active);
-    return b;
-  });
-  return el('div', {},
-    el('div', { className: 'bar' }, ...tabs,
-      el('span', { className: 'muted', textContent: 'Kéo chấm để sửa, bấm chỗ trống để thêm, bấm đúp chấm để xóa.' })), view);
-}
-
 // ---------------------------------------------------------------- pages
 function eventList(events, onPick) {
   if (!events.length) return el('p', { className: 'muted', textContent: 'Chưa có sự kiện nào.' });
@@ -145,8 +60,12 @@ function eventList(events, onPick) {
     el(onPick ? 'button' : 'div', onPick ? { type: 'button', onclick: () => onPick(e) } : {},
       el('b', { textContent: e.when }),
       el('span', { textContent: title(e), className: e.level === 'urgent' ? 'urgent-text' : '' }),
-      el('span', { textContent: e.level === 'urgent' ? 'Khẩn cấp' : 'Báo thường', className: 'muted' })))));
+      el('span', { textContent: e.note ?? (e.level === 'urgent' ? 'Khẩn cấp' : 'Báo thường'), className: 'muted' })))));
 }
+
+/** What is known about someone in the water of a video, or null. */
+const waterText = v => v.in_water && `Có thể có người dưới nước: phát hiện lúc ${clock(v.in_water.since)}, đã ít nhất ${clock(v.in_water.now - v.in_water.since)}, chưa ai xác nhận đã lên bờ.` +
+  (v.in_water.now - v.in_water.seen > 2 ? ' AI không nhìn thấy rõ người, hãy tìm trong toàn bộ ao, kể cả ngoài viền đỏ.' : '');
 
 function welcome() {
   const drop = el('div', { className: 'drop' },
@@ -155,10 +74,15 @@ function welcome() {
     button('Chọn video', () => $('file').click(), 'primary'));
   return el('section', {}, drop,
     el('ul', { className: 'tips' }, ...[
-      'Đặt điện thoại cố định trên cao, chếch xuống, thấy trọn ao và khoảng 1 m bờ. Cầm tay sẽ làm sai kết quả.',
+      'Tải lên là phân tích ngay, không cần cài đặt gì. Có chuyện là cảnh báo bật lên liền, kèm còi. Hãy bật loa.',
+      'Tốt nhất là máy quay cố định trên cao, thấy trọn ao và khoảng 1 m bờ. Khi máy quay di chuyển, đồ vật rơi xuống nước không được kiểm tra; người, cá và động vật thì vẫn có.',
       'Quay ngang, để cảnh trống vài giây trước khi có chuyện xảy ra.',
       'Đừng ai diễn cảnh rơi xuống nước: dùng hình nộm, bóng, chai. Diễn té ngã trên nệm, xa mép ao.',
       'Video chỉ nằm trên máy tính này.'].map(t => el('li', { textContent: t }))));
+}
+
+function again(v, className = '') {
+  return button('Phân tích lại', () => act(async () => { await api(`videos/${v.id}/analyze`, 'POST'); await refresh(); }), className);
 }
 
 function removeButton(v) {
@@ -168,35 +92,28 @@ function removeButton(v) {
   }, 'end');
 }
 
-function setupPage(v) {
-  const zones = structuredClone(v.zones);
-  const go = button('Phân tích', () => act(async () => {
-    go.disabled = true;
-    try { await api(`videos/${v.id}/analyze`, 'POST', { zones }); } finally { go.disabled = false; }
-    redo = '';
-    await refresh();
-  }), 'primary');
+/** Cancelled or failed: nothing to show but the first picture and a way to try again. */
+function stoppedPage(v) {
   return el('section', {},
     el('h1', { textContent: v.name }),
-    el('p', { className: 'muted', textContent: `${v.width}×${v.height}, ${clock(v.seconds)}` }),
-    v.state === 'failed' ? el('p', { className: 'note bad', textContent: v.error }) : null,
-    el('h2', { textContent: 'Vẽ vùng cho video này' }),
-    el('p', { textContent: 'Mặt nước: người, con vật hoặc đồ vật rơi vào đây thì báo. Bờ ao: vẽ bao quanh mặt nước, rộng khoảng 1 m; người té trong vùng này được báo sớm là té gần mép ao. Người té ở chỗ khác vẫn được báo. Cá ra khỏi mặt nước là báo ngay, kể cả còn ở mép.' }),
-    zoneEditor(`/api/videos/${v.id}/first.jpg`, zones),
-    el('div', { className: 'bar' }, go,
-      v.events.length || redo === v.id ? button('Quay lại kết quả', () => { redo = ''; render(true); }) : null, removeButton(v)));
+    el('p', { className: v.error ? 'note bad' : 'muted', textContent: v.error ?? 'Đã dừng phân tích.' }),
+    el('div', { className: 'view' }, el('img', { src: `/api/videos/${v.id}/first.jpg`, alt: 'Hình đầu của video' })),
+    el('div', { className: 'bar' }, again(v, 'primary'), removeButton(v)));
 }
 
 function runningPage(v) {
   const preview = el('img', { alt: 'Hình đang phân tích', src: `/api/videos/${v.id}/first.jpg` });
   const bar = el('progress', { max: 1, value: v.progress }), text = el('p', { role: 'status' }), list = el('div');
+  const danger = el('p', { className: 'danger', hidden: true });
   const page = el('section', {},
-    el('h1', { textContent: v.name }), text, bar, el('div', { className: 'view' }, preview),
+    el('h1', { textContent: v.name }), text, bar, danger, el('div', { className: 'view' }, preview),
     el('div', { className: 'bar' }, button('Dừng', () => act(async () => { await api(`videos/${v.id}/cancel`, 'POST'); await refresh(); }))),
     el('h2', { textContent: 'Đã phát hiện' }), list);
   page.update = now => {
     bar.value = now.progress;
     text.textContent = now.state === 'queued' ? 'Đang chờ video trước xong…' : `Đang phân tích: ${Math.round(now.progress * 100)}%`;
+    danger.hidden = !now.in_water;
+    danger.textContent = waterText(now) ?? '';
     if (now.progress > 0) {
       const next = new Image();                 // swap only when loaded, so the picture does not flicker
       next.onload = () => { preview.src = next.src; };
@@ -212,7 +129,12 @@ function resultPage(v) {
   const player = el('video', { src: `/api/videos/${v.id}/result.mp4?${v.events.length}-${Date.now()}`, controls: true, muted: true, playsInline: true });
   const jump = e => { player.currentTime = Math.max(0, e.t - 2); player.play(); player.scrollIntoView({ block: 'nearest' }); };
   const events = v.events.map(e => ({ ...e, when: clock(e.t) })), needle = el('i');
-  const track = el('div', { className: 'track' }, needle, ...events.map(e => {
+  const span = v.in_water && el('span');            // how long someone was in the water
+  if (span) {
+    span.style.left = `${100 * v.in_water.since / Math.max(v.seconds, 1)}%`;
+    span.style.right = `${Math.max(0, 100 - 100 * v.in_water.now / Math.max(v.seconds, 1))}%`;
+  }
+  const track = el('div', { className: 'track' }, span, needle, ...events.map(e => {
     const b = el('button', { type: 'button', className: e.level, title: `${e.when} ${title(e)}`, onclick: () => jump(e) });
     b.setAttribute('aria-label', b.title);
     b.style.left = `${Math.min(99, 100 * e.t / Math.max(v.seconds, 1))}%`;
@@ -223,10 +145,13 @@ function resultPage(v) {
   return el('section', {},
     el('h1', { textContent: v.name }),
     el('p', { textContent: events.length ? `Phát hiện ${events.length} sự kiện, ${urgent} khẩn cấp. Bấm vào sự kiện để xem.` : 'Không phát hiện sự kiện nào trong video này.' }),
+    v.in_water ? el('p', { className: 'danger', textContent: waterText(v) }) : null,
+    el('p', { className: 'muted', textContent: v.water ? 'Đường viền xanh là mặt nước do AI tự tìm.' :
+      'Không thấy mặt nước trong video, nên chỉ kiểm tra người té ngã.' }),
     ...v.warnings.map(w => el('p', { className: 'note', textContent: w })),
     el('div', { className: 'view' }, player), track,
     events.length ? eventList(events, jump) : null,
-    el('div', { className: 'bar' }, button('Vẽ lại vùng và phân tích lại', () => { redo = v.id; render(true); }), removeButton(v)));
+    el('div', { className: 'bar' }, again(v), removeButton(v)));
 }
 
 function cameraPage() {
@@ -236,31 +161,120 @@ function cameraPage() {
       el('p', { textContent: 'Khi mua camera, mở config.json, đổi camera.source thành "rtsp" rồi điền host, path, username và password. Trang này sẽ tự hiện hình, không cần khởi động lại.' }),
       el('p', { textContent: 'Camera dùng chung bộ AI và luật với video tải lên. Bây giờ bạn có thể thử bằng video.' }));
   }
-  const line = el('p', { role: 'status' }), list = el('div'), box = el('div');
-  const live = () => box.replaceChildren(
-    el('div', { className: 'view' }, el('img', { src: `/api/live.mjpg?${Date.now()}`, alt: 'Hình trực tiếp từ camera' })),
-    el('div', { className: 'bar' }, button('Vẽ vùng ao', edit)));
-  const edit = () => act(async () => {
-    const zones = await api('zones');
-    box.replaceChildren(zoneEditor(`/api/snapshot.jpg?${Date.now()}`, zones), el('div', { className: 'bar' },
-      button('Lưu vùng', () => act(async () => { await api('zones', 'PUT', zones); live(); }), 'primary'), button('Hủy', live)));
-  });
-  const page = el('section', {}, el('h1', { textContent: s.camera.name }), line, box, el('h2', { textContent: 'Sự kiện gần đây' }), list);
+  const line = el('p', { role: 'status' }), list = el('div');
+  const page = el('section', {}, el('h1', { textContent: s.camera.name }), line,
+    el('div', { className: 'view' }, el('img', { src: `/api/live.mjpg?${Date.now()}`, alt: 'Hình trực tiếp từ camera' })), el('h2', { textContent: 'Sự kiện gần đây' }), list);
   page.update = () => {
     const c = status.camera;
     line.className = c.problem ? 'note bad' : 'muted';
     line.textContent = c.problem ? `Ao không được theo dõi: ${EVENTS[c.problem]}. ${c.message}` :
-      c.state === 'connecting' ? 'Đang mở camera…' : `Đang theo dõi, ${c.width}×${c.height}, ${Math.round(c.fps)} hình/giây`;
+      c.state === 'connecting' ? 'Đang mở camera…' : `Đang theo dõi, ${c.width}×${c.height}, ${Math.round(c.fps)} hình/giây.${status.water_found ? '' : ' Chưa tìm thấy mặt nước, nên mới chỉ kiểm tra người té ngã.'}`;
     api('events?limit=20').then(events => list.replaceChildren(eventList(
       events.map(e => ({ ...e, when: new Date(e.time * 1000).toLocaleTimeString('vi-VN') }))))).catch(() => {});
   };
-  live();
   page.update();
   return page;
 }
 
+// ---------------------------------------------------------------- alarm
+let shown = null, newest = null, open = [], sound = null, siren = null;
+
+// Browsers allow sound only after a click or key press on the page.
+for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => {
+  sound ??= new AudioContext();
+  sound.resume();
+}, { capture: true });
+
+/** People: a siren until accepted. Anything else: one soft chime. */
+function beep(urgent) {
+  if (sound?.state !== 'running') return;
+  (urgent ? [880, 660] : [520]).forEach((pitch, i) => {
+    const tone = sound.createOscillator(), volume = sound.createGain(), at = sound.currentTime + i * 0.3;
+    tone.type = urgent ? 'square' : 'sine';
+    tone.frequency.value = pitch;
+    volume.gain.value = 0.15;
+    tone.connect(volume).connect(sound.destination);
+    tone.start(at);
+    tone.stop(at + 0.28);
+  });
+}
+
+/** People in danger fill the page in red; fish, objects and faults show a card. Both stay until someone presses the button. */
+function checkAlarm(events) {
+  if (newest === null) newest = events[0]?.id ?? 0;      // what happened before this page opened, unless still open
+  const fresh = events.filter(e => e.id > newest);
+  newest = Math.max(newest, ...events.map(e => e.id));
+  const known = new Set(open.map(e => e.id)), waiting = new Set(status.urgent.map(e => e.id));
+  open = [...fresh, ...status.urgent, ...open.filter(e => e.level !== 'urgent' || waiting.has(e.id))]
+    .filter((e, i, all) => all.findIndex(o => o.id === e.id) === i).sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent') || b.id - a.id);
+  $('alarm').hidden = !open.length;
+  document.title = open.length ? `⚠ ${title(open[0])}` : 'Pond Guard';
+  if (!open.length) { clearInterval(siren); siren = null; return; }
+  followWater(open[0]);
+  if (known.has(open[0].id) && shown === open[0].id) return;
+  const e = open[0], urgent = e.level === 'urgent';
+  shown = e.id;
+  $('alarm').className = urgent ? '' : 'notice';
+  askAgain(false);
+  $('alarm-false').hidden = !IN_WATER.includes(e.type);
+  $('alarm-title').textContent = title(e);
+  $('alarm-note').textContent = `${e.detail.video ? `Trong video ${e.detail.video}` : status.camera.name}, ${new Date(e.time * 1000).toLocaleTimeString('vi-VN')}` +
+    (open.length > 1 ? `. Còn ${open.length - 1} cảnh báo khác.` : '');
+  $('alarm-picture').hidden = !e.snapshot;
+  if (e.snapshot && !IN_WATER.includes(e.type)) $('alarm-picture').src = `/api/events/${e.id}/snapshot.jpg`;
+  $('alarm-ok').focus();
+  beep(urgent);
+  if (urgent) siren ??= setInterval(beep, 1000, true);
+}
+/** Someone is in the water: how long already, and the newest picture with their place, not only the first one. */
+function followWater(e) {
+  const inWater = IN_WATER.includes(e.type);
+  $('alarm-water').hidden = !inWater;
+  if (!inWater) return;
+  const v = videos.find(v => v.id === e.detail.video_id), running = v?.state === 'running';
+  $('alarm-water').textContent = v?.in_water ? waterText(v) : e.detail.video ? 'Chưa ai xác nhận người đó đã lên bờ.' :
+    `Đã ít nhất ${clock(Date.now() / 1000 - e.time)}, chưa ai xác nhận đã lên bờ. Đến ngay. Cấp cứu: 115.`;
+  const live = !e.detail.video && status.camera.state === 'online';
+  const src = running ? `/api/videos/${v.id}/preview.jpg?${v.progress}` : live ? `/api/snapshot.jpg?${Date.now()}` :
+    v?.state === 'done' && v.in_water ? `/api/videos/${v.id}/preview.jpg?end` : `/api/events/${e.id}/snapshot.jpg`;
+  if (followWater.src === src) return;
+  followWater.src = src;
+  const next = new Image();                     // swap only when loaded, so the picture does not flicker
+  next.onload = () => { $('alarm-picture').src = next.src; $('alarm-picture').hidden = false; };
+  next.src = src;
+}
+
+/** Ending the alarm for someone in the water takes two presses, so that nobody ends it by accident. */
+function askAgain(on) {
+  clearTimeout(askAgain.timer);
+  askAgain.on = on;
+  const e = open[0];
+  $('alarm-ok').textContent = on ? 'Chắc chắn mọi người đã lên bờ? Bấm lần nữa' :
+    IN_WATER.includes(e?.type) ? 'Đã đưa lên bờ an toàn' : e?.level === 'urgent' ? 'Đã thấy, tắt còi' : 'Đã thấy';
+  if (on) askAgain.timer = setTimeout(askAgain, 5000, false);
+}
+
+function answer(wrong) {
+  if (!wrong && !askAgain.on && open.some(e => IN_WATER.includes(e.type))) return askAgain(true);
+  act(async () => {
+  const seen = open;
+  open = [];
+  shown = null;
+  $('alarm').hidden = true;
+  clearInterval(siren);
+  siren = null;
+  await Promise.all(seen.filter(e => e.level === 'urgent').map(async e => {
+    await api(`events/${e.id}/ack`, 'POST', { name: 'Website' });
+    if (wrong) await api(`events/${e.id}/review`, 'POST', { correct: false });
+  }));
+  await refresh();
+  });
+}
+$('alarm-ok').addEventListener('click', () => answer(false));
+$('alarm-false').addEventListener('click', () => answer(true));
+
 // ---------------------------------------------------------------- state
-let redo = '', page = null;
+let page = null;
 
 function drawSources() {
   const item = (id, name, note) => {
@@ -287,29 +301,31 @@ function render(force) {
   drawSources();
   const v = videos.find(v => v.id === current);
   const running = v && ['queued', 'running'].includes(v.state);
-  const key = v ? [v.id, running ? 'run' : v.state, redo === v.id].join() :
+  const key = v ? [v.id, running ? 'run' : v.state].join() :
     current === 'camera' ? `camera,${status.camera.state === 'none'}` : 'welcome';
   if (!force && key === shownKey) return page.update?.(v);
   shownKey = key;
   page = !v ? (current === 'camera' ? cameraPage() : welcome()) :
-    running ? runningPage(v) : v.state === 'done' && redo !== v.id ? resultPage(v) : setupPage(v);
+    running ? runningPage(v) : v.state === 'done' ? resultPage(v) : stoppedPage(v);
   main.replaceChildren(page);
 }
 
 async function refresh() {
   clearTimeout(timer);
   try {
-    [status, videos] = await Promise.all([api('status'), api('videos')]);
+    let events;
+    [status, videos, events] = await Promise.all([api('status'), api('videos'), api('events?limit=20')]);
     $('shell').hidden = false;
     $('login').hidden = true;
     render();
+    checkAlarm(events);
   } catch (e) {
     $('engines').textContent = $('login').hidden ? e.message : '';
     $('engines').className = 'error';
     if (!$('login').hidden) return;
   }
   clearTimeout(timer);
-  timer = setTimeout(refresh, videos.some(v => ['queued', 'running'].includes(v.state)) ? 700 : 3000);
+  timer = setTimeout(refresh, videos.some(v => ['queued', 'running'].includes(v.state)) || status?.camera.state === 'online' ? 500 : 3000);
 }
 
 function send(file) {
@@ -354,7 +370,7 @@ for (const name of ['dragover', 'dragleave', 'drop']) addEventListener(name, e =
   document.body.classList.toggle('dragging', name === 'dragover');
   if (name === 'drop' && status) send(e.dataTransfer.files[0]);
 });
-addEventListener('hashchange', () => { current = location.hash.slice(1); redo = ''; if (status) { render(); refresh(); } });
+addEventListener('hashchange', () => { current = location.hash.slice(1); if (status) { render(); refresh(); } });
 
 (async () => {
   const token = /^#token=(.+)$/.exec(location.hash)?.[1];

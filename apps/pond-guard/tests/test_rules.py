@@ -1,4 +1,5 @@
 """Rules with made-up detections: exact times, no camera, no models. Frame 1000x600, pond in the middle."""
+import numpy as np
 import pytest
 
 from pond_guard.config import ConfigFile
@@ -6,12 +7,13 @@ from pond_guard.rules import Rules
 from pond_guard.motion import Blob
 
 W, H = 1000, 600
-ZONES = {"water": [[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7]], "bank": [[0.1, 0.1], [0.9, 0.1], [0.9, 0.95], [0.1, 0.95]]}
+WATER = np.zeros((H, W), np.uint8)
+WATER[180:420, 300:700] = 255
 
 
 @pytest.fixture
 def rules(tmp_path):
-    return Rules(ConfigFile(tmp_path / "config.json").data["rules"], ZONES, W, H)
+    return Rules(ConfigFile(tmp_path / "config.json").data["rules"], WATER, W, H)
 
 
 def person(x, feet_y, posture="up"):
@@ -103,6 +105,36 @@ def test_falling_in_head_first_with_the_feet_on_the_bank(rules):
     lying["keypoints"][11] = lying["keypoints"][12] = [670, 370, 0.9]
     events = play(rules, [(0, 2, lambda t: [person(740, 400)]), (2, 6, lambda t: [lying])])
     assert types(events) == ["person_in_water"]
+
+
+def test_someone_in_the_water_hides_it_but_still_counts(rules):
+    hole = WATER.copy()
+    hole[200:400, 420:480] = 0                          # the water model leaves out the person
+    rules.set_water(hole)
+    assert types(play(rules, [(0, 1, lambda t: [person(450, 380)])])) == ["person_in_water"]
+
+
+def test_feet_outside_the_picture_are_not_guessed(rules):
+    rules.set_water(np.full((H, W), 255, np.uint8))
+    close = person(500, H)
+    close["keypoints"][15] = close["keypoints"][16] = [0, 0, 0]
+    assert play(rules, [(0, 3, lambda t: [close])]) == []
+
+
+def test_without_a_pond_only_falls_are_reported(rules):
+    rules.set_water(None)
+    events = play(rules, [(0, 2, lambda t: [person(450, 380)]), (2, 9, lambda t: [person(470, 380, "flat")])])
+    assert types(events) == ["person_fall"]
+
+
+def look(x):
+    return [{"class_name": "dog", "confidence": 0.9, "bbox": [x, 260, 60, 40]}]
+
+
+def test_dog_walking_into_the_water_counts_but_one_already_swimming_does_not(rules):
+    assert [e for i in range(20) for e in rules.on_objects(i * 0.15, look(450))] == []
+    events = [e for i in range(20) for e in rules.on_objects(60 + i * 0.15, look(150 + 20 * i))]
+    assert types(events) == ["animal_in_water"]
 
 
 def test_dog_and_ball_on_the_bank_are_ignored(rules):
@@ -199,7 +231,7 @@ def test_fish_on_the_rim_counts(rules):
     assert types(fly(rules, path, 3, size=20, activity=0.05)) == ["fish_out"]
 
 
-def test_fish_beyond_the_bank_zone_counts(rules):
+def test_fish_far_from_the_pond_counts(rules):
     path = lambda t: (600 + 700 * t, 350) if t < 0.5 else (950, 350)
     assert types(fly(rules, path, 3, size=20, activity=0.05)) == ["fish_out"]
 
@@ -213,6 +245,147 @@ def test_fish_flapping_where_it_landed(rules):
     def path(t):
         return (600 + 500 * t, 350) if t < 0.36 else (780 + 4 * (int(t * 25) % 2), 350)
     assert types(fly(rules, path, 7, size=20, activity=0.05)) == ["fish_out"]
+
+
+def fish(x, y, confidence=0.6):
+    return [{"kind": "fish", "name": "catfish", "confidence": confidence, "bbox": [x, y, 80, 30]}]
+
+
+def spot(rules, things, looks=8):
+    rules.on_things(-2, [])
+    return types([e for i in range(looks) for e in rules.on_things(i * 0.15, things)])
+
+
+def test_a_fish_seen_out_of_the_water_alerts_without_any_motion(rules):
+    assert spot(rules, fish(100, 480)) == ["fish_out"]
+    assert rules.on_things(0.3, fish(100, 480)) == []           # once
+
+
+def test_a_fish_on_a_narrow_rim_with_water_on_two_sides(rules):
+    rim = WATER.copy()
+    rim[:, 100:] = 255
+    rim[400:, :] = 0
+    rules.set_water(rim)
+    assert spot(rules, fish(300, 378)) == ["fish_out"]
+
+
+def test_a_fish_in_the_water_or_only_guessed_is_fine(rules):
+    hole = WATER.copy()
+    hole[290:330, 495:585] = 0                                  # the water model leaves out the fish itself
+    rules.set_water(hole)
+    assert spot(rules, fish(500, 295)) == [] and spot(rules, fish(100, 480, 0.2)) == []
+
+
+def test_a_child_mistaken_for_a_fish_is_not_a_fish(rules):
+    baby = {"kind": "child", "name": "baby", "confidence": 0.2, "bbox": [90, 470, 100, 60]}
+    rules.on_things(-2, [])
+    rules.on_things(0, [baby])
+    assert types([e for i in range(1, 6) for e in rules.on_things(i * 0.15, fish(100, 480))]) == []
+
+
+def test_fish_over_a_bottom_that_shows_through_did_not_jump(rules):
+    assert [e for i in range(40) for e in rules.on_things(i * 0.15, fish(100, 480))] == []
+
+
+def test_a_turtle_is_neither_a_fish_nor_a_person(rules):
+    turtle = {"kind": "other", "name": "turtle", "confidence": 0.6, "bbox": [100, 480, 80, 30]}
+    rules.on_things(0, [turtle])
+    wrong = fish(100, 480) + [{"kind": "person", "name": "baby", "confidence": 0.6, "bbox": [100, 480, 80, 30]}]
+    assert [e for i in range(1, 10) for e in rules.on_things(1 + i * 0.15, wrong)] == []
+
+
+def child(x, feet_y, confidence=0.6):
+    return {"kind": "child", "name": "toddler", "confidence": confidence, "bbox": [x - 25, feet_y - 80, 50, 80]}
+
+
+def adult(x, feet_y):
+    return {"kind": "person", "name": "person", "confidence": 0.8, "bbox": [x - 30, feet_y - 180, 60, 180]}
+
+
+def test_a_child_alone_near_the_water_is_urgent(rules):
+    events = [e for i in range(10) for e in rules.on_things(i * 0.15, [child(220, 400)])]
+    assert types(events) == ["child_near_water"] and events[0].level == "urgent" and events[0].t < 0.5
+
+
+def test_a_child_with_an_adult_beside_them_is_only_a_notice(rules):
+    events = [e for i in range(10) for e in rules.on_things(i * 0.15, [child(220, 400), adult(150, 420)])]
+    assert types(events) == ["child_near_water"] and events[0].level == "normal"
+
+
+def test_a_child_or_adult_away_from_the_water_is_fine(rules):
+    assert [e for i in range(10) for e in rules.on_things(i * 0.15, [child(60, 580), adult(200, 430)])] == []
+
+
+def test_anyone_at_the_edge_is_noticed_once_per_visit(rules):
+    def visit(start, seconds=6):
+        return [e for i in range(int(seconds / 0.15)) for e in rules.on_things(start + i * 0.15, [adult(270, 400)])]
+    first = visit(0)
+    assert types(first) == ["person_at_edge"] and first[0].level == "normal" and first[0].t < 1.2
+    assert visit(10) == [] and types(visit(60)) == ["person_at_edge"]
+
+
+def rough(rules, *parts):
+    """parts: (from, to, share of the water that moves)"""
+    return [e for a, b, share in parts for i in range(round((b - a) / 0.125)) for e in rules.on_waves(a + i * 0.125, share)]
+
+
+def test_thrashing_that_nobody_can_see_is_an_incident_that_does_not_end(rules):
+    rules.on_things(0, [adult(60, 580)])
+    events = rough(rules, (0, 8, 0.45))
+    assert types(events) == ["struggle_in_water"] and events[0].level == "urgent" and events[0].t < 3.5
+    rough(rules, (8, 90, 0.05))
+    assert rules.incident.since == events[0].t and rules.incident.box is None
+
+
+def test_a_calm_pond_that_is_suddenly_rough_does_not_wait(rules):
+    rules.on_things(0, [adult(60, 580)])
+    events = rough(rules, (0, 10, 0.12), (10, 12, 0.5))
+    assert types(events) == ["struggle_in_water"] and events[0].t <= 10.8
+
+
+def test_fish_and_a_noisy_waterfall_are_not_thrashing(rules):
+    rules.on_things(0, [adult(60, 580)])
+    assert rough(rules, (0, 20, 0.33)) == []
+    rules.usual.extend([0.33] * 60)
+    assert rough(rules, (20, 40, 0.42)) == []
+
+
+def test_rain_with_nobody_around_is_only_a_notice(rules):
+    assert [(e.type, e.level) for e in rough(rules, (0, 10, 0.45))] == [("water_rough", "normal")]
+    assert rules.incident is None
+
+
+def test_the_incident_keeps_the_newest_place(rules):
+    events = play(rules, [(0, 2, lambda t: [person(500, 380)])])
+    assert "person_in_water" in types(events)
+    play(rules, [(40, 41, lambda t: [person(560, 380)])])
+    assert rules.incident.since < 1 and rules.incident.box[0] == person(560, 380)["bbox"][0]
+
+
+def test_someone_who_vanishes_at_the_edge_without_a_splash(rules):
+    events = play(rules, [(0, 2, lambda t: [person(280, 400)]), (2, 9, lambda t: [])])
+    assert types(events) == ["person_vanished"] and 4.8 <= events[0].t <= 5.4
+
+
+def test_walking_away_or_still_seen_by_name_is_not_vanishing(rules):
+    away = [(0, 3, lambda t: [person(280 - 80 * t, 400)]), (3, 9, lambda t: [])]
+    assert play(rules, away) == []
+    out = []
+    rules.cfg = {**rules.cfg, "edge_notice": False}
+    for i in range(60):
+        t = 20 + i * 0.15
+        out += rules.on_people(t, [person(280, 400)] if i < 15 else []) + rules.on_things(t, [adult(280, 400)])
+    assert out == []
+
+
+def test_lying_by_the_water_is_reported_even_when_the_fall_was_not_seen(rules):
+    events = play(rules, [(0, 14, lambda t: [person(200, 500, "flat")])])
+    assert types(events) == ["person_down"] and 10 <= events[0].t <= 10.6
+
+
+def test_a_child_floating_is_found_by_name(rules):
+    baby = [{"kind": "child", "name": "baby", "confidence": 0.5, "bbox": [450, 280, 90, 50]}]
+    assert spot(rules, baby) == ["person_in_water"]
 
 
 def test_nothing_left_on_the_bank(rules):

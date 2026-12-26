@@ -1,7 +1,7 @@
 """Uploaded videos: the same engines, motion detection and rules as the camera, run over a file.
 
 Each video is a folder with the original, `meta.json`, a first picture and, when done, `result.mp4`.
-Results never raise alarms and are kept apart from the real events.
+Something found in a video raises the same alarm as the camera would, while the video is still being read.
 """
 import json
 import logging
@@ -15,14 +15,24 @@ import time
 
 import cv2
 import imageio_ffmpeg
+import numpy as np
 
-from .config import ConfigError, check_zone
 from .motion import Motion
 from .rules import Rules
-from .vision import draw, fit, jpeg, mark
+from .vision import draw, draw_incident, fit, jpeg, mark, vote
+from .waves import Waves
 
 log = logging.getLogger("pond_guard.videos")
-WIDTH = 1280
+SIZE = 1280                 # longest side while working
+
+
+def shrink(frame):
+    """Phones film in 4K: halve first, that is several times faster than one exact step."""
+    h, w = frame.shape[:2]
+    while max(h, w) >= 1.5 * SIZE:
+        frame = cv2.resize(frame, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+        h, w = frame.shape[:2]
+    return fit(frame, SIZE * w / max(h, w))
 
 
 class VideoError(Exception):
@@ -36,9 +46,10 @@ class Cancelled(Exception):
 
 
 class Videos(threading.Thread):
-    def __init__(self, config, engines, folder):
+    def __init__(self, config, engines, folder, alarm):
         super().__init__(daemon=True, name="videos")
         self.config, self.engines, self.folder = config, engines, folder
+        self.alarm = alarm                      # called with (event, picture, video=name)
         folder.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
         self.jobs = queue.Queue()
@@ -83,11 +94,12 @@ class Videos(threading.Thread):
             part.unlink(missing_ok=True)
         (home / "first.jpg").write_bytes(jpeg(first, 85))
         item = {"id": video_id, "name": re.sub(r"[\x00-\x1f/\\]", " ", name).strip()[:120] or "Video",
-                "created": time.time(), "state": "uploaded", "progress": 0, "error": None, "warnings": [],
-                "zones": self.config.data["zones"], "events": [], **info}
+                "created": time.time(), "state": "queued", "progress": 0, "error": None, "warnings": [],
+                "events": [], "water": None, "in_water": None, **info}
         with self.lock:
             self.items[video_id] = item
         self._save(item)
+        self.jobs.put(video_id)
         return dict(item)
 
     def _probe(self, file):
@@ -105,21 +117,15 @@ class Videos(threading.Thread):
         if seconds > limit * 60:
             raise VideoError(f"Video dài hơn {limit:g} phút.")
         h, w = frame.shape[:2]
-        return {"width": w, "height": h, "fps": round(fps, 2), "seconds": round(seconds, 1)}, fit(frame, WIDTH)
+        return {"width": w, "height": h, "fps": round(fps, 2), "seconds": round(seconds, 1)}, shrink(frame)
 
-    def analyze(self, video_id, zones):
-        if not isinstance(zones, dict) or set(zones) != {"water", "bank"}:
-            raise VideoError("Cần có vùng nước và vùng bờ.")
-        try:
-            for name in zones:
-                check_zone(name, zones[name])
-        except ConfigError as e:
-            raise VideoError(str(e)) from None
+    def analyze(self, video_id):
+        """Do it again, for example after a setting was changed."""
         with self.lock:
             if self.get(video_id)["state"] in ("queued", "running"):
                 raise VideoError("Video này đang được xử lý.", 409)
             item = self.items[video_id]
-            item.update(state="queued", progress=0, error=None, warnings=[], events=[], zones=zones)
+            item.update(state="queued", progress=0, error=None, warnings=[], events=[], water=None, in_water=None)
         self._save(item)
         self.jobs.put(video_id)
         return dict(item)
@@ -174,31 +180,67 @@ class Videos(threading.Thread):
             raise Cancelled
 
     @staticmethod
-    def _samples(file, count=40):
+    def _samples(file, count=24):
         """Pictures spread over the whole recording, to learn what the empty scene looks like."""
         cap = cv2.VideoCapture(str(file), cv2.CAP_FFMPEG)
         total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         found = []
+        step = max(total, 1) / count
         for i in range(count):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, i * max(total - 1, 0) // count)
+            if step < 120:                      # reading on is much faster than jumping around in 4K video
+                while int(cap.get(cv2.CAP_PROP_POS_FRAMES)) < int(i * step) and cap.grab():
+                    pass
+            else:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, int(i * step))
             ok, frame = cap.read()
             if ok:
-                found.append(fit(frame, 640))
+                found.append(fit(shrink(frame), 640))
         cap.release()
         return found
+
+    @staticmethod
+    def _moving(samples, masks):
+        """Did the camera move, pan or cut? Follows details outside the water, which should stay where they are."""
+        orb, last, still = cv2.ORB_create(800, fastThreshold=8), None, []
+        for frame, mask in zip(samples, masks):
+            wet = cv2.resize(mask, (frame.shape[1], frame.shape[0]), interpolation=cv2.INTER_NEAREST)
+            dry = 255 - cv2.dilate(wet, np.ones((9, 9), np.uint8))
+            now = orb.detectAndCompute(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), dry)
+            if last is not None and last[1] is not None and now[1] is not None and min(len(last[0]), len(now[0])) >= 30:
+                found = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(last[1], now[1])
+                a = np.float32([last[0][m.queryIdx].pt for m in found])
+                b = np.float32([now[0][m.trainIdx].pt for m in found])
+                still.append(np.mean(np.hypot(*(a - b).T) < 0.008 * frame.shape[1]) if len(found) else 0)
+            last = now
+        # Nothing but water to go by: assume a hand-held close-up.
+        if not still:
+            return any(m.any() for m in masks)
+        log.info("details that stay in place: median %.2f, lowest fifth %.2f", np.median(still), np.quantile(still, 0.2))
+        return bool(np.median(still) < 0.6 or np.quantile(still, 0.2) < 0.6)
+
+    def _water(self, frame):
+        mask = self.engines.water(frame)
+        if mask is None:
+            raise VideoError("Bộ nhận diện AI không trả lời. Kiểm tra run.sh rồi phân tích lại.")
+        return mask
 
     def _look(self, frame, seq, t):
         for wait in (0, 1, 4):                  # an engine may be restarting
             time.sleep(wait)
-            people, objects = self.engines.look(frame, seq, t)
-            if people is not None and objects is not None:
-                return people, objects
+            found = self.engines.look(frame, seq, t)
+            if all(part is not None for part in found):
+                return found
         raise VideoError("Bộ nhận diện AI không trả lời. Kiểm tra run.sh rồi phân tích lại.")
 
     def _process(self, item):
         home = self.folder / item["id"]
-        motion = Motion()
+        motion, waves = Motion(), Waves()
         samples = self._samples(home / "source")
+        masks = [self._water(s) for s in samples]
+        moving = self._moving(samples, masks)
+        # A fixed camera: one map of the water for the whole video. A moving one: look again all the time.
+        water = None if moving else vote(masks)
+        found, watered = water is not None, -1e9
         cap = cv2.VideoCapture(str(home / "source"), cv2.CAP_FFMPEG)
         fps = min(item["fps"], 30)
         total = max(item["seconds"], 0.1)
@@ -207,17 +249,21 @@ class Videos(threading.Thread):
         t, looked = -1.0, -1e9
         part = home / "result.part.mp4"
         try:
+            skip = max(1, round(item["fps"] / 30))      # 60 pictures a second add time, not information
             while True:
+                for _ in range(skip - 1):
+                    cap.grab()
                 ok, frame = cap.read()
                 if not ok:
                     break
                 self._still_wanted(item)
                 stamp = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
-                t = stamp if stamp > t else t + 1 / item["fps"]     # phones record at an uneven rate
-                frame = fit(frame, WIDTH)
+                t = stamp if stamp > t else t + skip / item["fps"]     # phones record at an uneven rate
+                frame = shrink(frame)
                 h, w = frame.shape[:2]
                 if rules is None:
-                    rules = Rules(self.config.data["rules"], item["zones"], w, h)
+                    rules = Rules(self.config.data["rules"], water, w, h)
+                    rules.moving = moving
                     if samples:
                         motion.prime([cv2.resize(s, (w, h)) for s in samples])
                     writer = self._writer(part, w, h, fps)
@@ -226,13 +272,22 @@ class Videos(threading.Thread):
                 events = []
                 if t - looked >= 1 / self.config.data["engines"]["fps"] - 0.001:
                     looked = t
-                    people, objects = self._look(frame, n, t)
-                    events += rules.on_objects(t, objects) + rules.on_people(t, people)
-                events += rules.on_motion(t, blobs, motion.activity)
-                picture = draw(frame.copy(), 1, rules, item["zones"], t)
+                    if moving and t - watered >= 0.5:
+                        watered = t
+                        rules.set_water(self._water(frame))
+                        found |= rules.water is not None
+                    people, objects, things = self._look(frame, n, t)
+                    events += rules.on_objects(t, objects) + rules.on_people(t, people) + rules.on_things(t, things)
+                if not moving:                  # everything moves in a moving picture
+                    events += rules.on_motion(t, blobs, motion.activity)
+                events += rules.on_waves(t, waves.update(t, frame, rules.water))
+                picture = draw_incident(draw(frame.copy(), 1, rules, t), 1, rules, t)
+                if rules.incident:
+                    item["in_water"] = {"since": round(rules.incident.since, 2), "seen": round(rules.incident.seen, 2), "now": round(t, 2)}
                 for e in events:
                     mark(picture, e.box)
                     item["events"].append({"type": e.type, "level": e.level, "t": round(e.t, 2), "detail": e.detail})
+                    self.alarm(e, picture, video=item["name"], video_id=item["id"], at=round(e.t, 2))
                 if events or n % 10 == 0:
                     preview = home / "preview.part"
                     preview.write_bytes(jpeg(picture, 75))
@@ -249,9 +304,12 @@ class Videos(threading.Thread):
             if writer.wait():
                 raise RuntimeError("ffmpeg failed")
             part.replace(home / "result.mp4")
-            if shaky > 0.1 * n:
-                item["warnings"] = ["Hình rung hoặc ánh sáng đổi nhiều, nên vật rơi và cá nhảy có thể bị bỏ sót. "
-                                    "Hãy đặt máy quay cố định."]
+            item["water"] = bool(found)
+            if moving:
+                item["warnings"] = ["Máy quay di chuyển hoặc video có cắt cảnh, nên đồ vật rơi xuống nước không được kiểm tra. "
+                                    "Người, cá và động vật vẫn được kiểm tra."]
+            elif shaky > 0.1 * n:
+                item["warnings"] = ["Hình rung hoặc ánh sáng đổi nhiều, nên vật rơi và cá nhảy có thể bị bỏ sót."]
         except BrokenPipeError:
             raise RuntimeError("ffmpeg stopped early") from None
         finally:

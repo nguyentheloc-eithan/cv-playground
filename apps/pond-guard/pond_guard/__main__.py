@@ -76,7 +76,7 @@ def main():
     store = Store(folder)
     alerts = Alerts(config, store)
     pipeline = Pipeline(config, store, alerts)
-    videos = Videos(config, pipeline.engines, folder / "videos")
+    videos = Videos(config, pipeline.engines, folder / "videos", pipeline.alarm)
     alerts.start()
     pipeline.start()
     videos.start()

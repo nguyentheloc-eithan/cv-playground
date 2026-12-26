@@ -17,7 +17,7 @@ def parts(tmp_path):
     store = Store(tmp_path / "data")
     alerts = Alerts(config, store)
     pipeline = Pipeline(config, store, alerts)
-    app = create_app(config, store, pipeline, alerts, Videos(config, pipeline.engines, tmp_path / "videos"))
+    app = create_app(config, store, pipeline, alerts, Videos(config, pipeline.engines, tmp_path / "videos", pipeline.alarm))
     client = app.test_client()
     client.environ_base["HTTP_AUTHORIZATION"] = f"Bearer {config.data['server']['token']}"
     return config, store, alerts, client
@@ -34,7 +34,6 @@ def test_first_start_creates_a_private_file_with_a_token(tmp_path):
     ({"camera": {"pasword": "x"}}, "unknown setting: camera.pasword"),
     ({"camera": {"port": "554"}}, "camera.port must be a number"),
     ({"camera": {"url": "http://x"}}, "rtsp://"),
-    ({"zones": {"water": [[0, 0], [1, 1]]}}, "at least 3 points"),
     ({"alerts": {"telegram": {"enabled": True}}}, "bot_token"),
 ])
 def test_mistakes_are_explained(tmp_path, change, message):
@@ -60,14 +59,6 @@ def test_token_is_required(parts):
     assert client.get("/healthz", headers={"Authorization": ""}).status_code == 200
     for path in ("/api/status", "/api/live.mjpg", "/api/events", "/api/events/1/clip.mp4"):
         assert client.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401
-
-
-def test_zones_are_saved_to_the_file(parts):
-    config, _, _, client = parts
-    zones = {"water": [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5]], "bank": [[0, 0], [1, 0], [1, 1]]}
-    assert client.put("/api/zones", json=zones).json == zones
-    assert json.loads(config.path.read_text())["zones"] == zones
-    assert client.put("/api/zones", json={**zones, "water": [[2, 0], [1, 0], [1, 1]]}).status_code == 400
 
 
 def test_event_flow(parts):
@@ -98,3 +89,19 @@ def test_status_has_no_secrets(parts):
     config.data["camera"]["password"] = "hidden-pass"
     text = client.get("/api/status").text
     assert "hidden-pass" not in text and config.data["server"]["token"] not in text
+
+
+def test_only_a_person_ends_an_alarm_for_someone_in_the_water(parts):
+    config, store, alerts, client = parts
+    from pond_guard.rules import Event, Rules
+    cells = client.application.view_functions["ack"].__closure__
+    pipeline = next(c.cell_contents for c in cells if isinstance(c.cell_contents, Pipeline))
+    pipeline.rules = Rules(config.data["rules"], None, 100, 100)
+    pipeline.rules.emit([], Event("struggle_in_water", "urgent", 1.0))
+    row = store.add("struggle_in_water", "urgent", {})
+    alerts._deliver([0, config.data["alerts"]["max_repeats"] + 5, row])
+    assert len(alerts.queue) == 1               # never gives up
+    client.post(f"/api/events/{store.add('fish_out', 'normal', {})['id']}/ack", json={"name": "A"})
+    assert pipeline.rules.incident is not None
+    client.post(f"/api/events/{row['id']}/ack", json={"name": "A"})
+    assert pipeline.rules.incident is None

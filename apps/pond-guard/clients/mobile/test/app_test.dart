@@ -15,6 +15,7 @@ Map<String, dynamic> event({String? ackedBy}) => {
 };
 
 Map<String, dynamic> status(List<Object> urgent) => {
+  'water_found': true,
   'camera': {'name': 'Ao', 'state': 'online', 'message': '', 'problem': null, 'fps': 25, 'width': 1280, 'height': 720},
   'engines': {'pose': 'ok', 'objects': 'ok'},
   'maintenance_seconds': 0, 'config_error': null, 'alert_error': null, 'urgent': urgent, //
@@ -56,7 +57,7 @@ void main() {
     expect(api.status(), throwsA(isA<ApiError>().having((e) => e.message, 'message', contains('Token'))));
   });
 
-  testWidgets('the alarm is accepted with the person\'s name', (tester) async {
+  testWidgets('someone in the water: no mute, two presses, sent with the name', (tester) async {
     Object? sent;
     var urgent = <Object>[event()];
     final state = AppState()
@@ -83,7 +84,11 @@ void main() {
       ),
     );
     expect(find.text('Có người rơi xuống ao'), findsOneWidget);
-    await tester.tap(find.text('Tôi đang tới'));
+    expect(find.text('Tắt tiếng'), findsNothing);
+    await tester.tap(find.text('Đã đưa lên bờ an toàn'));
+    await tester.pump();
+    expect(sent, isNull);
+    await tester.tap(find.text('Mọi người đã lên bờ? Bấm lần nữa'));
     await tester.pumpAndSettle();
     expect(sent, {'name': 'Lộc'});
     expect(find.text('yên'), findsOneWidget);

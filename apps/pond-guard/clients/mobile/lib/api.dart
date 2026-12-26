@@ -17,16 +17,22 @@ class PondEvent {
       urgent = j['level'] == 'urgent',
       time = DateTime.fromMillisecondsSinceEpoch(((j['time'] as num) * 1000).round()),
       objectClass = (j['detail'] as Map<String, dynamic>)['class'] as String?,
+      video = (j['detail'] as Map<String, dynamic>)['video'] as String?,
       hasSnapshot = j['snapshot'] as bool,
       hasClip = j['clip'] as bool,
       ackedBy = j['acked_by'] as String?,
       correct = j['correct'] as bool?;
+
+  /// Someone may be under water: loud until a person says that everyone is out.
+  bool get inWater =>
+      const {'person_in_water', 'person_vanished', 'unknown_in_water', 'struggle_in_water'}.contains(type);
 
   final int id;
   final String type;
   final bool urgent;
   final DateTime time;
   final String? objectClass;
+  final String? video; // set when it was found in an uploaded video, not by the camera
   final bool hasSnapshot;
   final bool hasClip;
   final String? ackedBy;
@@ -37,6 +43,7 @@ class PondStatus {
   PondStatus.fromJson(Map<String, dynamic> j)
     : cameraName = j['camera']['name'] as String,
       cameraState = j['camera']['state'] as String,
+      waterFound = j['water_found'] == true,
       cameraProblem = j['camera']['problem'] as String?,
       cameraFps = (j['camera']['fps'] as num).toDouble(),
       width = j['camera']['width'] as int?,
@@ -49,6 +56,7 @@ class PondStatus {
 
   final String cameraName;
   final String cameraState;
+  final bool waterFound;
   final String? cameraProblem;
   final double cameraFps;
   final int? width;
@@ -61,7 +69,6 @@ class PondStatus {
 }
 
 /// Points are [x, y] from 0 to 1, measured from the top left of the picture.
-typedef Zones = Map<String, List<List<double>>>;
 
 class Api {
   Api(String address, this.token, {http.Client? client})
@@ -125,15 +132,6 @@ class Api {
 
   Future<void> maintenance(int minutes) => _call('POST', 'api/maintenance', {'minutes': minutes});
   Future<void> testAlert() => _call('POST', 'api/test-alert');
-
-  static Zones _zones(dynamic data) => {
-    for (final e in (data as Map<String, dynamic>).entries)
-      e.key: [
-        for (final p in e.value as List) [(p[0] as num).toDouble(), (p[1] as num).toDouble()],
-      ],
-  };
-  Future<Zones> zones() async => _zones(await _call('GET', 'api/zones'));
-  Future<Zones> saveZones(Zones zones) async => _zones(await _call('PUT', 'api/zones', zones));
 
   void close() => _http.close();
 }

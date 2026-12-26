@@ -45,12 +45,49 @@ Three even clips (fall-10, fall-20, adl-10) had been looked at before the rule c
 | First rule: torso flat for 3 s | 12 of 15 | 4 of 20 | not scored | not scored |
 | Hips must drop at least 0.2 body heights within 1 s; one look at the fallen person is enough | 15 of 15 | 2 of 20 | **12 of 13** | **3 of 19** |
 
-- With the 1 s wait used on the bank, the same clips give 12 of 13 and 3 of 19 again, and one more false alarm (3 of 20)
+- With the 1 s wait used by the pond, the same clips give 12 of 13 and 3 of 19 again, and one more false alarm (3 of 20)
   on the odd clips.
 - The misses of the first rule came from the pose model losing people once they lay on the floor.
 - Clips end soon after the fall, so the last picture was held for 4 s to let the 3 s wait finish.
 - 12 of 13 supports only "at least 68%" with 95% confidence. The set is indoors, at eye level, with few actors. It says
   nothing yet about a raised camera over a pond, night, or falls away from the camera.
+
+**23 December 2026, finding the water.** Pretrained `yolo26m-sem-ade20k`, no training.
+
+- 70 indoor clips without water: no water found in any of them.
+- 7 public photos of garden and koi ponds: water found in 6. The miss is a pond almost covered by plants. The smaller `s` model outlined ponds worse.
+- 2 public videos of a person jumping into a pool: one alert each, at the jump. One video of a swimming turtle and one of koi: no alert. The rules were adjusted on these same videos, so this shows that it works, not how often.
+
+**23 December 2026, fish.** The detectors in use did not know fish, so a fish was only found by its movement and never with a moving camera. Added: `yoloe-26l-seg` with the names fish, catfish, goldfish, koi fish and eel; no training.
+
+| Video (hand-held, filmed from a screen) | What happens | Reported |
+|---|---|---|
+| IMG_9134 | Large fish jumps onto the grass | as it leaves the water, 1.4 s into the video |
+| IMG_9133 | Red fish jumps onto a stone rim | on landing |
+| IMG_9135 | Baby goes into a pool | person in the water, at 1.7 s |
+
+- Koi and a turtle swimming normally (2 public videos): no fish alarm.
+- Known false alarm: at the end of IMG_9134 the reflection of the hand holding the phone is taken for a person.
+- A fish that is already lying outside when watching begins is not reported, because fish over a visible pebble bottom look the same.
+- The thresholds were chosen on these same videos, so this shows that it works, not how often.
+
+**23 December 2026, people first.**
+
+- **Child or adult:** the find-by-name model gave the baby in IMG_9135 no child score at all, and called adults a child in 16 of 1,029 frames. It cannot be relied on, so the early notice covers everyone.
+- **Edge notice:** in IMG_9135 it comes at 0.85 s, 0.8 s before the baby is reported in the water.
+- **Vanished at the edge:** the 40 daily-activity clips of UR Fall with a made-up pond in three places gave 1 false alarm in 120 runs. A real person going under without a splash has not been tested.
+
+**23 December 2026, two recordings of real accidents at rockery ponds.** These two and the calm ponds were used to choose the limits, so this is not an independent test.
+
+| Recording | Before | Now |
+|---|---|---|
+| Child already in the water when it starts, two children on the bank | One alarm at 1.2 s, for the wrong child: one on the bank | Notice for the child on the bank; alarm for the water at 5.3 s, kept until the end |
+| Adult and child fall in at about 23.5 s | False alarm at 1.8 s; real one at 26.5 s | Real one at 24.4 s; no false urgent alarm |
+
+- **No model sees the child.** A head or an arm shows for moments. The person, pose and find-by-name models gave nothing, also on enlarged pictures and with names such as "head", "arm" and "drowning person"; at very low limits, ponds with only fish scored higher.
+- **The water does show it.** Share of the surface that changes: 37-55% with someone thrashing, at most 35% in the ponds with only fish. The margin is thin and must be measured at the real pond.
+- **Their place is not known.** Six ways to locate the strongest movement were right in 0-9% of the pictures, and colour patches in 28-38%.
+- **Not covered:** someone who sinks without moving the water and was not seen at the edge before.
 
 ## Metrics
 

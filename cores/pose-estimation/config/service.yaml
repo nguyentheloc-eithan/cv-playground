@@ -9,3 +9,16 @@ model:
   imgsz: 640
   conf_threshold: 0.3
   device: auto                      # auto | cpu | mps | cuda:0
+water_model:                        # finds open water: ponds, pools, lakes
+  file: models/yolo26m-sem-ade20k.pt
+  url: https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26m-sem-ade20k.pt
+  sha256: 099d977182f7b13fabf5d4ed254dda05e7c03d6405096572c356722e9ae8f374
+  device: auto
+finder_model:                       # finds fish and people by name
+  file: models/yoloe-26l-seg.pt
+  url: https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26l-seg.pt
+  sha256: a612d2d505f24e14d87ec82d688b823b6cb600646664f16125ce6c84ce360da9
+  prompts: config/finder_prompts.npz        # made by tools/make_prompts.py
+  imgsz: 640
+  conf_threshold: 0.15
+  device: auto

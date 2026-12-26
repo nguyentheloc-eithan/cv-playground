@@ -21,7 +21,6 @@ button:hover { background: var(--hover); }
 button:disabled { opacity: .5; cursor: default; }
 .primary, .primary:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
 .primary:hover { filter: brightness(1.12); }
-[aria-pressed=true] { background: var(--pick); border-color: var(--brand); }
 input:not([type=file]) { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--fg3); border-radius: 4px; background: var(--bg1); color: var(--fg1); font: inherit; }
 
 header { display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 16px; background: var(--bg2); border-bottom: 1px solid var(--stroke); }
@@ -50,15 +49,6 @@ main > section { max-width: 1200px; margin: 0 auto; }
 
 .view { position: relative; margin: 16px 0; background: #000; border-radius: 8px; overflow: hidden; }
 .view img, .view video { display: block; width: 100%; max-height: 70vh; object-fit: contain; }
-.edit { width: fit-content; max-width: 100%; margin-inline: auto; }
-.edit img { width: auto; max-width: 100%; }
-.edit svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-.zone { stroke-width: 2; vector-effect: non-scaling-stroke; fill: none; }
-.zone.on { stroke-width: 3; fill-opacity: .25; }
-.water { stroke: #4fc3f7; } .water.on, .water-dot { fill: #4fc3f7; }
-.bank { stroke: #ffd54f; } .bank.on, .bank-dot { fill: #ffd54f; }
-.dot { stroke: #000; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: grab; }
-.dot:focus-visible { stroke: #fff; stroke-width: 4; outline: none; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
 .bar .end { margin-left: auto; }
 progress { width: 100%; height: 8px; accent-color: var(--brand); }
@@ -75,6 +65,23 @@ progress { width: 100%; height: 8px; accent-color: var(--brand); }
 .urgent-text { color: var(--danger); font-weight: 600; }
 .note { padding: 12px 16px; margin: 12px 0; border-radius: 4px; background: var(--pick); }
 .note.bad { background: var(--danger-bg); color: #fff; }
+#alarm { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow: auto; padding: 16px; background: var(--danger-bg); color: #fff; }
+#alarm > div { display: grid; gap: 12px; width: min(720px, 100%); text-align: center; }
+#alarm h1 { font-size: 32px; line-height: 40px; }
+#alarm p { margin: 0 auto; }
+#alarm img { max-width: 100%; max-height: 56vh; margin: 0 auto; border-radius: 8px; }
+#alarm button { min-height: 48px; background: #fff; border-color: #fff; color: #b10e1c; font-size: 16px; }
+#alarm #alarm-water { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#alarm #alarm-false { background: transparent; color: #fff; }
+.danger { padding: 8px 12px; border-radius: 4px; background: var(--danger-bg); color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+.track span { position: absolute; top: 0; bottom: 0; background: var(--danger-bg); opacity: .35; }
+#alarm :focus-visible { outline-color: #fff; }
+#alarm.notice { inset: auto 16px 16px auto; width: min(360px, calc(100vw - 32px)); background: var(--bg1); color: var(--fg1); border: 1px solid var(--stroke); border-left: 4px solid #da8b00; border-radius: 8px; box-shadow: 0 8px 16px #0005; }
+#alarm.notice > div { text-align: left; }
+#alarm.notice h1 { font-size: 16px; line-height: 22px; }
+#alarm.notice p { margin: 0; }
+#alarm.notice img { max-height: 200px; }
+#alarm.notice button { min-height: 40px; background: var(--brand); border-color: var(--brand); color: #fff; font-size: 14px; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 12px 16px; border-radius: 4px; background: #242424; color: #fff; box-shadow: 0 8px 16px #0005; }
 
 @media (max-width: 760px) {
