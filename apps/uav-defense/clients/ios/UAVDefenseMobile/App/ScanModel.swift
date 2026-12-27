@@ -138,6 +138,7 @@ final class ScanModel {
         if let still = StillImageSource.fromLaunchArguments() {
             self.still = still
             stillImage = still.image
+            still.onImage = { [weak self] image in Task { @MainActor in self?.stillImage = image } }
             phase = .running
             resume()
             return

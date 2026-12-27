@@ -377,7 +377,7 @@ addEventListener('hashchange', () => { current = location.hash.slice(1); if (sta
 (async () => {
   const token = /^#token=(.+)$/.exec(location.hash)?.[1];
   if (token) {
-    history.replaceState(null, '', '/');        // keep the token out of the address bar and history
+    history.replaceState(null, '', location.pathname + location.search);        // keep the token out of the address bar and history
     await act(() => api('login', 'POST', { token: decodeURIComponent(token) }));
   }
   current = location.hash.slice(1);
