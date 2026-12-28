@@ -1,0 +1,49 @@
+# Publishes the docs viewer to GitHub Pages: https://<owner>.github.io/<repo>/
+# Once, in the repo settings: Settings > Pages > Source: "GitHub Actions".
+# Only docs/index.html and the pages in its menu are published, see docs/build_site.py.
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "**/*.md", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["docs/**", "**/*.md", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check menu and links
+        run: python3 docs/check_docs.py
+      - name: Collect the site
+        run: python3 docs/build_site.py _site
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
