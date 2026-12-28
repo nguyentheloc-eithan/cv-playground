@@ -37,8 +37,21 @@ The water is found automatically; there is nothing to draw. Without water in the
 the camera moves, shakes or the video has cuts, people, fish and animals are still checked, but falling objects are not,
 because that needs a still background. Never act out a fall into water; use a mannequin or objects.
 
+## Teach the system
+The **Teach the system** tab of the website, six steps for everything the owner provides. It is all kept in `data/`, on this computer.
+
+| Step | What | What it does today |
+|---|---|---|
+| 1, 2 | Who uses the garden, the pond, fence or net | Kept in `data/profile.json` for choosing tests and rules; nothing reads it automatically yet |
+| 3 | Practice videos, and what really happened in each | They become the test set. They never sound the alarm |
+| 4 | Score and sensitivity | Caught, missed, false alarms, slowest alarm. *Cautious* changes four `rules` |
+| 5, 6 | Telegram, siren, camera | Written to `config.json`; tokens and passwords are never shown again |
+
+Every second clip of a kind is set aside as an **exam**: never tune on it. `./run.sh report` prints everything as JSON.
+It contains names and notes about the family, so do not share it.
+
 ## When the camera arrives
-Set `camera.source` to `rtsp` and fill in `host`, `path`, `username` and `password`, then `./run.sh check`.
+Fill in step 6 on the website, or `camera.*` in `config.json`, then `./run.sh check`.
 
 ## App (`clients/mobile`, Flutter: iPhone, Android, macOS)
 ```bash

@@ -1,7 +1,7 @@
 # Device Hub
 
 Upload the documents of a device and see what it is, how well it can be integrated into our platform (in percent), what is missing, what is
-needed, and a plan. It only reads: **nothing connects to a device**, and no document leaves this computer. The website is in Vietnamese.
+needed, and a plan. It only reads: **nothing connects to a device**, and no document leaves this computer. The website is in Vietnamese; open it with `?lang=en` for English (the downloaded report stays Vietnamese).
 
 ## Run
 Needs Python 3.12 or newer. macOS and Linux.

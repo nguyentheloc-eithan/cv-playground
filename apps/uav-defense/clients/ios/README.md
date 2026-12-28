@@ -61,6 +61,7 @@ The Simulator has no camera. A debug build can be fed an image instead, to see b
 ```bash
 xcrun simctl launch booted <bundle id> -UAVDStillImage /absolute/path/to/frame.jpg
 ```
+A folder of `.jpg` frames instead of one image is played at 10 frames a second.
 
 Needs Xcode 16 or newer (built with 27.3) and iOS 17 or newer on the phone. Swift 6 language mode, no packages.
 

@@ -65,6 +65,9 @@ cameras. Drones have a median width of 36 px, and 10% are under 15 px. Published
 | SkyGuard yolo11 | 640 | 0.081 | 0.375 | 0.076 | 15 |
 | greatkoko yolo11n | 640 | 0.040 | 0.353 | 0.050 | 11 |
 
+**Why not a general detector?** (2026-12-27) On set B at 1280 px, 40% confidence and IoU 0.5, `yolo26s.pt` (COCO, no drone
+class) puts a box of any class on 5 of the 119 drones and calls all 5 `airplane`. The chosen model finds 24, all as `drone`.
+
 **In our C++ service** (`models/exports/yolo26s-drone-1280.onnx`), accuracy matches the Python run: AP50 0.793 on
 set A and 0.282 on set B. The table shows the time per full-HD image, including HTTP and JPEG decoding:
 

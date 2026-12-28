@@ -1,18 +1,24 @@
 """HTTP API and website (Flask). Every /api call needs the token: the app sends `Authorization: Bearer <token>`,
 the website gets a cookie from /api/login because pictures and videos in a page cannot send that header."""
 import hmac
+import sys
 import time
 from pathlib import Path
 
+import requests
 from flask import Flask, Response, jsonify, request, send_file
 
 from .config import ConfigError
+from .teach import CAUTIOUS, Profile, TeachError, overview
 from .videos import VideoError
 
 COOKIE = "pond_guard"
+# The website can switch the siren on and off, but never choose the command that is run.
+SIREN = ["afplay", "/System/Library/Sounds/Sosumi.aiff"] if sys.platform == "darwin" else []
 
 
-def create_app(config, store, pipeline, alerts, videos):
+def create_app(config, store, pipeline, alerts, videos, profile=None):
+    profile = profile or Profile(store.folder / "profile.json")
     app = Flask(__name__, static_folder=str(Path(__file__).parent / "web"), static_url_path="/web")
     app.json.ensure_ascii = False
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
@@ -137,7 +143,7 @@ def create_app(config, store, pipeline, alerts, videos):
     def upload():
         """The body is the video file itself; ?name= is its name. Analysis starts by itself."""
         request.max_content_length = int(config.data["uploads"]["max_mb"] * 1024 * 1024)
-        return videos.add(request.args.get("name", ""), request.stream), 201
+        return videos.add(request.args.get("name", ""), request.stream, request.args.get("lesson")), 201
 
     @app.get("/api/videos/<video_id>")
     def get_video(video_id):
@@ -147,6 +153,10 @@ def create_app(config, store, pipeline, alerts, videos):
     def delete_video(video_id):
         videos.delete(video_id)
         return {"ok": True}
+
+    @app.post("/api/videos/<video_id>/teach")
+    def teach_video(video_id):
+        return videos.teach(video_id, body())
 
     @app.post("/api/videos/<video_id>/analyze")
     def analyze(video_id):
@@ -161,5 +171,87 @@ def create_app(config, store, pipeline, alerts, videos):
         response = send_file(videos.file(video_id, name), conditional=True)
         response.headers["Cache-Control"] = "no-cache"
         return response
+
+    # ---- what the owner tells the system
+    @app.errorhandler(TeachError)
+    @app.errorhandler(ConfigError)
+    def teach_error(e):
+        return fail(400, str(e))
+
+    def body():
+        given = request.get_json(silent=True)
+        return given if isinstance(given, dict) else {}
+
+    @app.get("/api/teach")
+    def teach():
+        return {**overview(config, profile, videos.list()), "can_siren": bool(SIREN)}
+
+    @app.put("/api/teach/profile")
+    def save_profile():
+        return profile.save(body())
+
+    @app.post("/api/teach/sensitivity")
+    def set_sensitivity():
+        level = body().get("level")
+        if level not in ("normal", "cautious"):
+            return fail(400, "level: normal, cautious")
+        config.update("rules", CAUTIOUS if level == "cautious" else {k: config.example["rules"][k] for k in CAUTIOUS})
+        pipeline.apply_config(False)
+        return teach()
+
+    @app.post("/api/teach/recheck")
+    def recheck():
+        return {"videos": videos.recheck()}
+
+    @app.post("/api/teach/alerts")
+    def set_alerts():
+        given, old = body(), config.data["alerts"]
+        telegram = dict(old["telegram"])
+        if isinstance(given.get("bot_token"), str) and given["bot_token"].strip():
+            telegram["bot_token"] = given["bot_token"].strip()
+        if isinstance(given.get("chats"), list):
+            telegram["chat_ids"] = [c for c in given["chats"] if isinstance(c, (int, str)) and not isinstance(c, bool)][:20]
+        for key, name in (("telegram", "enabled"), ("send_photo", "send_photo")):
+            if isinstance(given.get(key), bool):
+                telegram[name] = given[key]
+        change = {"telegram": telegram}
+        if isinstance(given.get("siren"), bool) and given["siren"] != bool(old["siren_command"]):
+            change["siren_command"] = SIREN if given["siren"] else []
+        config.update("alerts", change)
+        return teach()
+
+    @app.post("/api/teach/telegram-chats")
+    def telegram_chats():
+        """People who have written to the bot, so that nobody has to look up a chat number."""
+        token = config.data["alerts"]["telegram"]["bot_token"]
+        if not token:
+            return fail(400, "no bot token yet")
+        try:
+            answer = requests.get(f"https://api.telegram.org/bot{token}/getUpdates", timeout=10)
+            found = answer.json().get("result", []) if answer.ok else None
+        except (requests.RequestException, ValueError):     # the message would hold the token
+            found = None
+        if found is None:
+            return fail(502, "Telegram did not accept the token or cannot be reached")
+        chats = {}
+        for update in found:
+            chat = (update.get("message") or {}).get("chat") or {}
+            if "id" in chat:
+                chats[chat["id"]] = chat.get("title") or " ".join(filter(None, (chat.get("first_name"), chat.get("last_name")))) or str(chat["id"])
+        return jsonify([{"id": i, "name": n} for i, n in chats.items()])
+
+    @app.post("/api/teach/camera")
+    def set_camera():
+        given = body()
+        change = {k: given[k].strip() for k in ("host", "path", "username") if isinstance(given.get(k), str)}
+        if isinstance(given.get("password"), str) and given["password"]:
+            change["password"] = given["password"]
+        if isinstance(given.get("on"), bool):
+            change["source"] = "rtsp" if given["on"] else "none"
+        before = config.data["camera"]
+        config.update("camera", change)
+        if config.data["camera"] != before:
+            pipeline.apply_config(True)
+        return teach()
 
     return app

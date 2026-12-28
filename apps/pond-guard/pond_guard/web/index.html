@@ -11,10 +11,13 @@
 <body>
 <header>
   <strong>Pond Guard</strong>
+  <div id="tabs" role="navigation" hidden></div>
   <span id="engines" role="status"></span>
+  <a id="lang" class="lang" href="?lang=en">English</a>
 </header>
 <div id="shell" hidden>
-  <nav aria-label="Nguồn hình">
+  <nav id="side" aria-label="Video của bạn">
+    <h2>Video của bạn</h2>
     <button id="pick" class="primary" type="button">Tải video lên</button>
     <input id="file" type="file" accept="video/*,.mkv" hidden>
     <div id="sources"></div>
@@ -40,6 +43,8 @@
   </div>
 </div>
 <div id="toast" role="alert" hidden></div>
+<script type="module" src="/web/en.js"></script>
+<script src="/web/teach.js"></script>
 <script src="/web/app.js"></script>
 </body>
 </html>

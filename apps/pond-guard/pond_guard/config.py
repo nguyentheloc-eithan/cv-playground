@@ -127,3 +127,8 @@ class ConfigFile:
         data["server"] = self.data["server"]
         self.data = check(data)
         self.reload = lambda: False
+        self.update = self._no_update
+
+    @staticmethod
+    def _no_update(group, values):
+        raise ConfigError("settings cannot be changed in the demo")

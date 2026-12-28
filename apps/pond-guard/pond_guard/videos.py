@@ -2,6 +2,7 @@
 
 Each video is a folder with the original, `meta.json`, a first picture and, when done, `result.mp4`.
 Something found in a video raises the same alarm as the camera would, while the video is still being read.
+Practice videos (those with a `lesson`, see teach.py) stay silent: what happens in them is staged or already known.
 """
 import json
 import logging
@@ -17,6 +18,7 @@ import cv2
 import imageio_ffmpeg
 import numpy as np
 
+from . import teach
 from .motion import Motion
 from .rules import Rules
 from .vision import draw, draw_incident, fit, jpeg, mark, vote
@@ -80,7 +82,43 @@ class Videos(threading.Thread):
             raise VideoError("Chưa có tệp này.", 404)
         return file
 
-    def add(self, name, stream):
+    def teach(self, video_id, change):
+        """Say what a video is for, or what really happened in it."""
+        with self.lock:
+            self.get(video_id)
+            item = self.items[video_id]
+            lesson = change.get("lesson", item.get("lesson"))
+            if lesson is not None and lesson not in teach.LESSONS:
+                raise VideoError("unknown lesson")
+            if "truth" in change:
+                if lesson is None:
+                    raise VideoError("lesson first")
+                item["truth"] = teach.clean_truth(change["truth"], item["seconds"])
+            if lesson != item.get("lesson"):
+                item["exam"] = self._exam(lesson)
+                item["lesson"] = lesson
+            if lesson is None:
+                item["truth"] = None
+            self._save(item)
+            return dict(item)
+
+    def _exam(self, lesson):
+        """Every second clip of a kind is kept apart for testing. Found recordings were already used to set the rules."""
+        same = [v for v in self.items.values() if v.get("lesson") == lesson]
+        return lesson not in (None, "found") and sum(bool(v.get("exam")) for v in same) < len(same) - sum(bool(v.get("exam")) for v in same)
+
+    def recheck(self):
+        """Analyze every video with a known truth again, to see what a changed setting does."""
+        with self.lock:
+            again = [i["id"] for i in self.items.values()
+                     if i.get("truth") is not None and i["state"] not in ("queued", "running")]
+            for video_id in again:
+                self.analyze(video_id)
+        return len(again)
+
+    def add(self, name, stream, lesson=None):
+        if lesson is not None and lesson not in teach.LESSONS:
+            raise VideoError("unknown lesson")
         video_id = secrets.token_hex(6)
         part = self.folder / f"{video_id}.part"
         try:
@@ -95,8 +133,9 @@ class Videos(threading.Thread):
         (home / "first.jpg").write_bytes(jpeg(first, 85))
         item = {"id": video_id, "name": re.sub(r"[\x00-\x1f/\\]", " ", name).strip()[:120] or "Video",
                 "created": time.time(), "state": "queued", "progress": 0, "error": None, "warnings": [],
-                "events": [], "water": None, "in_water": None, **info}
+                "events": [], "water": None, "in_water": None, "truth": None, "lesson": lesson, **info}
         with self.lock:
+            item["exam"] = self._exam(lesson)
             self.items[video_id] = item
         self._save(item)
         self.jobs.put(video_id)
@@ -234,6 +273,7 @@ class Videos(threading.Thread):
 
     def _process(self, item):
         home = self.folder / item["id"]
+        item["rules"] = dict(self.config.data["rules"])         # so that results of older settings can be told apart
         motion, waves = Motion(), Waves()
         samples = self._samples(home / "source")
         masks = [self._water(s) for s in samples]
@@ -262,7 +302,7 @@ class Videos(threading.Thread):
                 frame = shrink(frame)
                 h, w = frame.shape[:2]
                 if rules is None:
-                    rules = Rules(self.config.data["rules"], water, w, h)
+                    rules = Rules(item["rules"], water, w, h)
                     rules.moving = moving
                     if samples:
                         motion.prime([cv2.resize(s, (w, h)) for s in samples])
@@ -287,7 +327,8 @@ class Videos(threading.Thread):
                 for e in events:
                     mark(picture, e.box)
                     item["events"].append({"type": e.type, "level": e.level, "t": round(e.t, 2), "detail": e.detail})
-                    self.alarm(e, picture, video=item["name"], video_id=item["id"], at=round(e.t, 2))
+                    if not item.get("lesson"):
+                        self.alarm(e, picture, video=item["name"], video_id=item["id"], at=round(e.t, 2))
                 if events or n % 10 == 0:
                     preview = home / "preview.part"
                     preview.write_bytes(jpeg(picture, 75))
