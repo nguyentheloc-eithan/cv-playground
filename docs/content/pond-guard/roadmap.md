@@ -28,7 +28,11 @@ A rockery pond (hòn non bộ): dug into the ground, a miniature landscape along
 
 ## To do later: film the pond
 
-The owner is away in the countryside (noted 23 December 2026). Until this is done, nothing has been measured on the real pond.
+<!-- private -->
+The owner is away in the countryside (noted 23 December 2026).
+<!-- /private -->
+
+Until this is done, nothing has been measured on the real pond.
 
 Put the phone, fixed, where the camera will hang: 2.5-3.5 m high, tilted down 30-45 degrees. Not straight down: from there people have no visible height, and falls cannot be recognised. Show the whole pond and 1 m of bank, with a margin around it. Save the files in `~/Downloads/dataset-pg`.
 

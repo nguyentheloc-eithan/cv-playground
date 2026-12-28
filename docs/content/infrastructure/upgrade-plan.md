@@ -1,3 +1,4 @@
+<!-- private -->
 # Infrastructure plan
 
 Where the websites, backends and AI engines run, and when to move to something bigger. Mobile apps are not deployed here: they are built on a Mac and connect to a server.

@@ -1,3 +1,4 @@
+<!-- private -->
 # Server protection
 
 How the server is protected, how trouble is noticed, and what to do in the first minutes. It applies to the cloud trial server and to the home server.

@@ -1,7 +1,7 @@
 """Check the docs site: python3 docs/check_docs.py
 
 Fails when nav.json lists a missing file, a file under docs/content is not in the menu, or a listed page
-has a broken relative link. Standard library only.
+has a broken relative link. A page that starts with <!-- private --> must stay out of the menu. Standard library only.
 """
 import json
 import re
@@ -28,7 +28,10 @@ def main():
                     problems.append(f"nav.json: missing file for '{title}': {path}")
 
     for file in sorted((DOCS / "content").rglob("*.md")):
-        if file.resolve() not in listed:
+        private = file.read_text(encoding="utf-8").startswith("<!-- private -->")
+        if private and file.resolve() in listed:
+            problems.append(f"private page in nav.json: {file.relative_to(DOCS)}")
+        elif not private and file.resolve() not in listed:
             problems.append(f"not in nav.json: {file.relative_to(DOCS)}")
 
     for file in sorted(f for f in listed if f.is_file()):
