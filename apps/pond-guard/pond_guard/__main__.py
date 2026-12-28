@@ -2,9 +2,11 @@
 
     python -m pond_guard              run it (creates config.json on first start)
     python -m pond_guard check        test config.json and the camera, save one picture
+    python -m pond_guard report       what the owner has provided so far, and the score on the labelled videos
     python -m pond_guard --demo       run with a drawn demo video instead of the camera
 """
 import argparse
+import json
 import logging
 import socket
 import sys
@@ -18,6 +20,7 @@ from .camera import Camera
 from .config import ROOT, ConfigError, ConfigFile
 from .pipeline import Pipeline
 from .store import Store
+from .teach import Profile, judge, overview
 from .videos import Videos
 from .vision import jpeg
 
@@ -54,9 +57,19 @@ def check(config):
     return 0
 
 
+def report(config, folder):
+    videos = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((folder / "videos").glob("*/meta.json"))]
+    data = overview(config, Profile(folder / "profile.json"), videos)
+    data["videos"] = [{"id": v["id"], "name": v["name"], "lesson": v["lesson"], "exam": v.get("exam"),
+                       **(judge(v) if v.get("truth") is not None else {"truth": "not labelled"})}
+                      for v in videos if v.get("lesson")]
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="Pond Guard backend")
-    parser.add_argument("command", nargs="?", choices=["run", "check"], default="run")
+    parser.add_argument("command", nargs="?", choices=["run", "check", "report"], default="run")
     parser.add_argument("--config", help="settings file (default: config.json in this app)")
     parser.add_argument("--demo", action="store_true", help="use a drawn demo video instead of the camera")
     args = parser.parse_args()
@@ -69,6 +82,8 @@ def main():
         sys.exit(check(config))
 
     folder = ROOT / "data"
+    if args.command == "report":
+        sys.exit(report(config, folder))
     if args.demo:
         from .demo import make
         folder = folder / "demo"
@@ -83,7 +98,7 @@ def main():
     server = config.data["server"]
     print(f"\nPond Guard is running.\n  Website: http://127.0.0.1:{server['port']}/#token={server['token']}"
           f"\n  App:     address {lan_address()}:{server['port']}, token {server['token']}\n", flush=True)
-    app = create_app(config, store, pipeline, alerts, videos)
+    app = create_app(config, store, pipeline, alerts, videos, Profile(folder / "profile.json"))
     serve(app, host=server["host"], port=server["port"], threads=24,
           max_request_body_size=int(config.data["uploads"]["max_mb"] * 1024 * 1024) + 1024)
 

@@ -1,7 +1,7 @@
 // English interface. Open the page with ?lang=en (the browser remembers it); ?lang=vi goes back to Vietnamese.
-// app.js writes Vietnamese; this file replaces it on the page. Add new text here when it is added there.
+// teach.js holds both languages itself. app.js writes Vietnamese; this file replaces it on the page. Add new text here when it is added there.
 const EXACT = {
-  'Nguồn hình': 'Video source', 'Tải video lên': 'Upload a video', 'Đăng nhập': 'Sign in', 'Token hiện ra khi bạn chạy': 'The token is shown when you run',
+  'Video của bạn': 'Your videos', 'Tải video lên': 'Upload a video', 'Đăng nhập': 'Sign in', 'Token hiện ra khi bạn chạy': 'The token is shown when you run',
   'Vào': 'Sign in', 'Token không đúng.': 'Wrong token.', 'Hình lúc xảy ra': 'Picture of the moment',
   'Có người té ngã': 'A person fell', 'Có người té gần mép ao': 'A person fell near the edge of the pond', 'Có người rơi xuống ao': 'A person fell into the pond',
   'Có người ở sát mép nước': 'A person is at the edge of the water', 'Trẻ em ở gần mặt nước': 'A child is near the water', 'Người biến mất ở mép nước': 'A person disappeared at the edge of the water',
@@ -25,7 +25,7 @@ const EXACT = {
   'Không phát hiện sự kiện nào trong video này.': 'No events found in this video.', 'Đường viền xanh là mặt nước do AI tự tìm.': 'The blue outline is the water, found by the AI.',
   'Không thấy mặt nước trong video, nên chỉ kiểm tra người té ngã.': 'No water found in the video, so only falls are checked.',
   'Chưa có camera': 'No camera yet',
-  'Khi mua camera, mở config.json, đổi camera.source thành "rtsp" rồi điền host, path, username và password. Trang này sẽ tự hiện hình, không cần khởi động lại.': 'When you have a camera, open config.json, set camera.source to "rtsp" and fill in host, path, username and password. The picture appears here without a restart.',
+  'Khi mua camera, mở “Dạy hệ thống”, bước 6, rồi điền địa chỉ và mật khẩu. Trang này sẽ tự hiện hình, không cần khởi động lại.': 'When you have a camera, open “Teach the system”, step 6, and fill in its address and password. The picture appears here without a restart.',
   'Camera dùng chung bộ AI và luật với video tải lên. Bây giờ bạn có thể thử bằng video.': 'The camera uses the same AI and rules as uploaded videos, so you can try it with a video now.',
   'Hình trực tiếp từ camera': 'Live picture from the camera', 'Sự kiện gần đây': 'Recent events', 'Đang mở camera…': 'Opening the camera…',
   'Camera trực tiếp': 'Live camera', 'Chưa có': 'None yet', 'Có lỗi': 'Problem', 'Đang chạy': 'Running', 'Đang kiểm tra…': 'Checking…',

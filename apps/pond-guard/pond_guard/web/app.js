@@ -88,7 +88,7 @@ function again(v, className = '') {
 function removeButton(v) {
   return button('Xóa video', () => {
     if (!confirm(`Xóa "${v.name}" và kết quả của nó?`)) return;
-    act(async () => { await api(`videos/${v.id}`, 'DELETE'); location.hash = ''; await refresh(); });
+    act(async () => { await api(`videos/${v.id}`, 'DELETE'); location.hash = 'videos'; await refresh(); });
   }, 'end');
 }
 
@@ -151,6 +151,7 @@ function resultPage(v) {
     ...v.warnings.map(w => el('p', { className: 'note', textContent: w })),
     el('div', { className: 'view' }, player), track,
     events.length ? eventList(events, jump) : null,
+    teachPanel(v, player),
     el('div', { className: 'bar' }, again(v), removeButton(v)));
 }
 
@@ -158,7 +159,7 @@ function cameraPage() {
   const s = status;
   if (s.camera.state === 'none') {
     return el('section', {}, el('h1', { textContent: 'Chưa có camera' }),
-      el('p', { textContent: 'Khi mua camera, mở config.json, đổi camera.source thành "rtsp" rồi điền host, path, username và password. Trang này sẽ tự hiện hình, không cần khởi động lại.' }),
+      el('p', { textContent: 'Khi mua camera, mở “Dạy hệ thống”, bước 6, rồi điền địa chỉ và mật khẩu. Trang này sẽ tự hiện hình, không cần khởi động lại.' }),
       el('p', { textContent: 'Camera dùng chung bộ AI và luật với video tải lên. Bây giờ bạn có thể thử bằng video.' }));
   }
   const line = el('p', { role: 'status' }), list = el('div');
@@ -278,6 +279,24 @@ $('alarm-false').addEventListener('click', () => answer(true));
 // ---------------------------------------------------------------- state
 let page = null;
 
+/** The page asked for. Without one: the camera, or what still has to be filled in when there is no camera. */
+const place = () => location.hash.slice(1) || (status?.camera.state === 'none' ? 'teach' : 'camera');
+
+function drawTabs() {
+  const here = ['teach', 'camera'].includes(current) ? current : 'videos';
+  const tab = (id, name, bad) => {
+    const a = el('a', { href: `#${id}`, textContent: name, className: bad ? 'bad' : '' });
+    if (id === here) a.setAttribute('aria-current', 'page');
+    return a;
+  };
+  const now = here + status.camera.problem;
+  if (drawTabs.now !== now) $('tabs').replaceChildren(tab('camera', 'Camera', status.camera.problem), tab('videos', 'Video'  + (ENGLISH ? 's' : '')), tab('teach', L('Dạy hệ thống', 'Teach the system')));
+  drawTabs.now = now;
+  $('tabs').hidden = false;
+  $('side').hidden = here !== 'videos';
+  $('shell').classList.toggle('wide', here !== 'videos');
+}
+
 function drawSources() {
   const item = (id, name, note) => {
     const b = el('button', { type: 'button', className: 'source', onclick: () => { location.hash = id; } },
@@ -287,7 +306,6 @@ function drawSources() {
   };
   const focus = [...$('sources').children].indexOf(document.activeElement);
   $('sources').replaceChildren(
-    item('camera', 'Camera trực tiếp', status.camera.state === 'none' ? 'Chưa có' : status.camera.problem ? 'Có lỗi' : 'Đang chạy'),
     ...(upload ? [el('div', { className: 'source' }, el('span', { textContent: upload.name }),
       el('small', { textContent: upload.share < 1 ? `Đang tải lên ${Math.round(upload.share * 100)}%` : 'Đang kiểm tra…' }))] : []),
     ...videos.map(v => item(v.id, v.name, v.state === 'running' ? `Đang phân tích ${Math.round(v.progress * 100)}%` :
@@ -300,14 +318,16 @@ function drawSources() {
 
 /** Rebuild the page only when what it shows has really changed, so drawing or playing is not interrupted. */
 function render(force) {
+  current = place();
+  drawTabs();
   drawSources();
   const v = videos.find(v => v.id === current);
   const running = v && ['queued', 'running'].includes(v.state);
   const key = v ? [v.id, running ? 'run' : v.state].join() :
-    current === 'camera' ? `camera,${status.camera.state === 'none'}` : 'welcome';
+    current === 'camera' ? `camera,${status.camera.state === 'none'}` : current === 'teach' ? 'teach' : 'welcome';
   if (!force && key === shownKey) return page.update?.(v);
   shownKey = key;
-  page = !v ? (current === 'camera' ? cameraPage() : welcome()) :
+  page = !v ? (current === 'camera' ? cameraPage() : current === 'teach' ? teachPage() : welcome()) :
     running ? runningPage(v) : v.state === 'done' ? resultPage(v) : stoppedPage(v);
   main.replaceChildren(page);
 }
@@ -330,19 +350,20 @@ async function refresh() {
   timer = setTimeout(refresh, videos.some(v => ['queued', 'running'].includes(v.state)) || status?.camera.state === 'online' ? 500 : 3000);
 }
 
-function send(file) {
+/** `lesson`: a practice video for teach.js, which stays silent and does not leave the page. */
+function send(file, lesson) {
   if (!file) return;
   if (upload) return toast('Đợi video trước tải xong.');
   upload = { name: file.name, share: 0 };
   const xhr = new XMLHttpRequest();             // fetch cannot report upload progress
-  xhr.open('POST', `/api/videos?name=${encodeURIComponent(file.name)}`);
+  xhr.open('POST', `/api/videos?name=${encodeURIComponent(file.name)}${lesson ? `&lesson=${lesson}` : ''}`);
   xhr.setRequestHeader('Content-Type', 'application/octet-stream');
   xhr.upload.onprogress = e => { upload.share = e.loaded / e.total; drawSources(); };
   xhr.onloadend = async () => {
     upload = null;
     let data = {};
     try { data = JSON.parse(xhr.responseText); } catch { /* handled below */ }
-    if (xhr.status === 201) { location.hash = data.id; }
+    if (xhr.status === 201) { if (!lesson) location.hash = data.id; }
     else toast(data.error ?? (xhr.status === 413 ? 'Video quá lớn. Tăng uploads.max_mb trong config.json.' : 'Tải lên không thành công. Tệp có thể quá lớn hoặc mất kết nối.'));
     refresh();
   };
@@ -352,7 +373,7 @@ function send(file) {
 
 function showLogin() {
   clearTimeout(timer);
-  $('shell').hidden = true;
+  $('shell').hidden = $('tabs').hidden = true;
   $('login').hidden = false;
 }
 
@@ -370,9 +391,13 @@ $('file').addEventListener('change', () => { send($('file').files[0]); $('file')
 for (const name of ['dragover', 'dragleave', 'drop']) addEventListener(name, e => {
   e.preventDefault();
   document.body.classList.toggle('dragging', name === 'dragover');
-  if (name === 'drop' && status) send(e.dataTransfer.files[0]);
+  if (name === 'drop' && current === 'teach') toast(L('Dùng nút “Thêm video” để chọn đúng loại.', 'Use an “Add video” button, so the video gets the right kind.'));
+  else if (name === 'drop' && status) send(e.dataTransfer.files[0]);
 });
-addEventListener('hashchange', () => { current = location.hash.slice(1); if (status) { render(); refresh(); } });
+addEventListener('hashchange', () => { if (status) { render(); scrollTo(0, 0); refresh(); } });
+
+$('lang').textContent = ENGLISH ? 'Tiếng Việt' : 'English';
+$('lang').addEventListener('click', e => { e.preventDefault(); location.href = `/?lang=${ENGLISH ? 'vi' : 'en'}${location.hash}`; });
 
 (async () => {
   const token = /^#token=(.+)$/.exec(location.hash)?.[1];
@@ -380,6 +405,5 @@ addEventListener('hashchange', () => { current = location.hash.slice(1); if (sta
     history.replaceState(null, '', location.pathname + location.search);        // keep the token out of the address bar and history
     await act(() => api('login', 'POST', { token: decodeURIComponent(token) }));
   }
-  current = location.hash.slice(1);
   refresh();
 })();

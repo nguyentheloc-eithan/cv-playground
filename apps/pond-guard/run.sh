@@ -2,13 +2,14 @@
 # Start Pond Guard: both engines and the backend. Ctrl+C stops everything this script started.
 #   ./run.sh          use the camera in config.json
 #   ./run.sh --demo   use a drawn demo video
+#   ./run.sh report   print what was entered on "Teach the system" and the score, without starting anything
 #   ./run.sh check    test config.json and the camera only
 set -u
 APP="$(cd "$(dirname "$0")" && pwd)"
 CORES="$APP/../../cores"
 cd "$APP"
 [ -x .venv/bin/python ] || { echo "Not installed yet. Run ./setup.sh first."; exit 1; }
-[ "${1:-}" = "check" ] && exec .venv/bin/python -m pond_guard check
+case "${1:-}" in check|report) exec .venv/bin/python -m pond_guard "$1";; esac
 
 mkdir -p logs
 DEVICE=cpu; [ "$(uname)" = "Darwin" ] && DEVICE=coreml
