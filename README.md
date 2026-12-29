@@ -28,6 +28,7 @@ infra/             infrastructure notes
 | [uav-defense](apps/uav-defense) | UAV detection console (image and video upload), later localization and tracking | C++, HTML/JS | early development |
 | [pond-guard](apps/pond-guard) | Garden pond camera: falls, fish out of the water, anything falling in | Python (Flask), Flutter, HTML/JS | first version, video upload; no camera yet |
 | [device-hub](apps/device-hub) | Device documents in; integration score, gaps, next steps and plan out, plus driver priorities and automation ideas across devices | Python (Flask), HTML/JS | first version, nothing connects to a device |
+| [smart-home](apps/smart-home) | Home app: control devices by room, timers, alerts, and a check of other makers' devices with Device Hub's data | Flutter (iOS, Android) | interface only, sample data |
 
 Services and ports: [docs/SERVICES.md](docs/SERVICES.md). Who owns what: [docs/OWNERSHIP.md](docs/OWNERSHIP.md). How to add things: [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
 

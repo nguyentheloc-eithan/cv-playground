@@ -1,0 +1,1138 @@
+{
+ "vi": {
+  "protocols": [
+   {
+    "id": "http",
+    "title": "HTTP / REST",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "mqtt",
+    "title": "MQTT",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "modbus_tcp",
+    "title": "Modbus TCP",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "modbus_rtu",
+    "title": "Modbus RTU",
+    "support": "partial",
+    "need": "Bộ chuyển RS-485 sang Ethernet hoặc USB"
+   },
+   {
+    "id": "modbus",
+    "title": "Modbus (chưa rõ RTU hay TCP)",
+    "support": "partial",
+    "need": null
+   },
+   {
+    "id": "rtsp",
+    "title": "RTSP",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "onvif",
+    "title": "ONVIF",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "websocket",
+    "title": "WebSocket",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "tcp",
+    "title": "TCP riêng của hãng",
+    "support": "partial",
+    "need": null
+   },
+   {
+    "id": "udp",
+    "title": "UDP riêng của hãng",
+    "support": "partial",
+    "need": null
+   },
+   {
+    "id": "serial",
+    "title": "Cổng nối tiếp",
+    "support": "partial",
+    "need": "Bộ chuyển cổng nối tiếp sang USB hoặc Ethernet"
+   },
+   {
+    "id": "mavlink",
+    "title": "MAVLink",
+    "support": "partial",
+    "need": null
+   },
+   {
+    "id": "grpc",
+    "title": "gRPC",
+    "support": "partial",
+    "need": null
+   },
+   {
+    "id": "snmp",
+    "title": "SNMP",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "opcua",
+    "title": "OPC UA",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "bacnet",
+    "title": "BACnet",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "can",
+    "title": "CAN",
+    "support": "none",
+    "need": "Bộ chuyển CAN sang USB hoặc Ethernet"
+   },
+   {
+    "id": "canopen",
+    "title": "CANopen",
+    "support": "none",
+    "need": "Bộ chuyển CAN sang USB hoặc Ethernet"
+   },
+   {
+    "id": "nmea",
+    "title": "NMEA 0183",
+    "support": "partial",
+    "need": "Bộ chuyển cổng nối tiếp sang USB hoặc Ethernet"
+   },
+   {
+    "id": "coap",
+    "title": "CoAP",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "profinet",
+    "title": "PROFINET",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "ethernetip",
+    "title": "EtherNet/IP",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "ble",
+    "title": "Bluetooth LE",
+    "support": "none",
+    "need": "Cổng Bluetooth đặt gần thiết bị"
+   },
+   {
+    "id": "zigbee",
+    "title": "Zigbee",
+    "support": "none",
+    "need": "Bộ trung tâm Zigbee"
+   },
+   {
+    "id": "zwave",
+    "title": "Z-Wave",
+    "support": "none",
+    "need": "Bộ trung tâm Z-Wave"
+   },
+   {
+    "id": "lorawan",
+    "title": "LoRaWAN",
+    "support": "none",
+    "need": "Cổng LoRaWAN và máy chủ mạng"
+   }
+  ],
+  "kinds": [
+   {
+    "id": "drone",
+    "title": "Drone",
+    "moves": true,
+    "capabilities": [
+     "Cất cánh",
+     "Hạ cánh",
+     "Di chuyển",
+     "Dừng khẩn cấp",
+     "Đọc trạng thái",
+     "Hình trực tiếp"
+    ]
+   },
+   {
+    "id": "drone_detector",
+    "title": "Thiết bị phát hiện drone",
+    "moves": false,
+    "capabilities": [
+     "Nhận drone phát hiện được",
+     "Vị trí của drone",
+     "Trạng thái thiết bị",
+     "Bật và tắt"
+    ]
+   },
+   {
+    "id": "camera",
+    "title": "Camera",
+    "moves": false,
+    "capabilities": [
+     "Hình trực tiếp",
+     "Chụp ảnh",
+     "Quay quét",
+     "Báo sự kiện"
+    ]
+   },
+   {
+    "id": "pan_tilt",
+    "title": "Bệ quay quét",
+    "moves": true,
+    "capabilities": [
+     "Quay tới vị trí",
+     "Dừng",
+     "Đọc vị trí",
+     "Về vị trí gốc"
+    ]
+   },
+   {
+    "id": "lock",
+    "title": "Khóa / cửa",
+    "moves": true,
+    "capabilities": [
+     "Mở khóa",
+     "Khóa lại",
+     "Đọc trạng thái",
+     "Nhật ký ra vào"
+    ]
+   },
+   {
+    "id": "switch",
+    "title": "Công tắc / rơ-le",
+    "moves": true,
+    "capabilities": [
+     "Bật và tắt",
+     "Đọc trạng thái"
+    ]
+   },
+   {
+    "id": "light",
+    "title": "Đèn",
+    "moves": false,
+    "capabilities": [
+     "Bật và tắt",
+     "Độ sáng",
+     "Đọc trạng thái"
+    ]
+   },
+   {
+    "id": "meter",
+    "title": "Đồng hồ đo",
+    "moves": false,
+    "capabilities": [
+     "Đọc giá trị tức thời",
+     "Đọc tổng tích lũy",
+     "Số sê-ri"
+    ]
+   },
+   {
+    "id": "sensor",
+    "title": "Cảm biến",
+    "moves": false,
+    "capabilities": [
+     "Đọc giá trị đo",
+     "Ngưỡng báo động"
+    ]
+   },
+   {
+    "id": "robot",
+    "title": "Cánh tay robot",
+    "moves": true,
+    "capabilities": [
+     "Di chuyển",
+     "Dừng",
+     "Đọc trạng thái"
+    ]
+   },
+   {
+    "id": "motor",
+    "title": "Động cơ / biến tần",
+    "moves": true,
+    "capabilities": [
+     "Chạy",
+     "Dừng",
+     "Đọc trạng thái"
+    ]
+   },
+   {
+    "id": "climate",
+    "title": "Điều hòa / nhiệt độ",
+    "moves": false,
+    "capabilities": [
+     "Đặt nhiệt độ",
+     "Đọc nhiệt độ",
+     "Bật và tắt"
+    ]
+   },
+   {
+    "id": "radar",
+    "title": "Radar / lidar",
+    "moves": false,
+    "capabilities": [
+     "Đọc mục tiêu",
+     "Bật và tắt phát"
+    ]
+   },
+   {
+    "id": "positioning",
+    "title": "Định vị",
+    "moves": false,
+    "capabilities": [
+     "Đọc tọa độ"
+    ]
+   },
+   {
+    "id": "gateway",
+    "title": "Bộ điều khiển / gateway",
+    "moves": false,
+    "capabilities": [
+     "Đọc dữ liệu",
+     "Ghi lệnh"
+    ]
+   },
+   {
+    "id": "other",
+    "title": "Thiết bị khác",
+    "moves": false,
+    "capabilities": []
+   }
+  ],
+  "scenes": [
+   {
+    "title": "Hé cửa thì bật đèn",
+    "note": null,
+    "when": {
+     "kind": "lock",
+     "capability": "Đọc trạng thái"
+    },
+    "then": {
+     "kind": "light",
+     "capability": "Bật và tắt"
+    }
+   },
+   {
+    "title": "Có chuyển động thì bật đèn",
+    "note": null,
+    "when": {
+     "kind": "camera",
+     "capability": "Báo sự kiện"
+    },
+    "then": {
+     "kind": "light",
+     "capability": "Bật và tắt"
+    }
+   },
+   {
+    "title": "Cửa mở thì chụp ảnh",
+    "note": null,
+    "when": {
+     "kind": "lock",
+     "capability": "Đọc trạng thái"
+    },
+    "then": {
+     "kind": "camera",
+     "capability": "Chụp ảnh"
+    }
+   },
+   {
+    "title": "Có chuyển động thì quay camera theo",
+    "note": null,
+    "when": {
+     "kind": "camera",
+     "capability": "Báo sự kiện"
+    },
+    "then": {
+     "kind": "pan_tilt",
+     "capability": "Quay tới vị trí"
+    }
+   },
+   {
+    "title": "Vượt ngưỡng đo thì đóng hoặc ngắt công tắc",
+    "note": null,
+    "when": {
+     "kind": "sensor",
+     "capability": "Đọc giá trị đo"
+    },
+    "then": {
+     "kind": "switch",
+     "capability": "Bật và tắt"
+    }
+   },
+   {
+    "title": "Chỉnh điều hòa theo cảm biến",
+    "note": null,
+    "when": {
+     "kind": "sensor",
+     "capability": "Đọc giá trị đo"
+    },
+    "then": {
+     "kind": "climate",
+     "capability": "Đặt nhiệt độ"
+    }
+   },
+   {
+    "title": "Dùng điện quá mức thì ngắt tải",
+    "note": "Không thay cho aptomat bảo vệ",
+    "when": {
+     "kind": "meter",
+     "capability": "Đọc giá trị tức thời"
+    },
+    "then": {
+     "kind": "switch",
+     "capability": "Bật và tắt"
+    }
+   },
+   {
+    "title": "Phát hiện drone thì quay camera tới",
+    "note": null,
+    "when": {
+     "kind": "drone_detector",
+     "capability": "Vị trí của drone"
+    },
+    "then": {
+     "kind": "pan_tilt",
+     "capability": "Quay tới vị trí"
+    }
+   }
+  ],
+  "samples": [
+   {
+    "file": "gate-lock-openapi.yaml",
+    "name": "Lumen Gate Lock GL-20",
+    "score": 100,
+    "level": "ready",
+    "verdict": "Sẵn sàng tích hợp",
+    "limit": null,
+    "kind": "lock",
+    "kind_title": "Khóa / cửa",
+    "protocol": "http",
+    "protocol_title": "HTTP / REST",
+    "document_score": 100,
+    "platform_score": 100,
+    "next": [],
+    "capabilities": [
+     {
+      "name": "Mở khóa",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Khóa lại",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Đọc trạng thái",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Nhật ký ra vào",
+      "required": false,
+      "found": true,
+      "sure": true
+     }
+    ]
+   },
+   {
+    "file": "pan-tilt-icd.md",
+    "name": "Orbit PT-90 pan-tilt unit",
+    "score": 84,
+    "level": "possible",
+    "verdict": "Khả thi cao, cần viết thêm phần driver",
+    "limit": null,
+    "kind": "pan_tilt",
+    "kind_title": "Bệ quay quét",
+    "protocol": "tcp",
+    "protocol_title": "TCP riêng của hãng",
+    "document_score": 90,
+    "platform_score": 72,
+    "next": [
+     {
+      "title": "Nền tảng hỗ trợ giao thức",
+      "ask": "Cần viết thêm phần riêng cho thiết bị.",
+      "gain": 9,
+      "score": 93
+     },
+     {
+      "title": "Có cách để thử",
+      "ask": "Có thể mượn thiết bị mẫu, bộ mô phỏng hoặc máy chủ thử không?",
+      "gain": 4,
+      "score": 97
+     },
+     {
+      "title": "Dừng an toàn",
+      "ask": "Khi mất kết nối hoặc mất điện, thiết bị dừng, giữ nguyên hay chạy tiếp? Có nút dừng khẩn cấp không?",
+      "gain": 3,
+      "score": 100
+     }
+    ],
+    "capabilities": [
+     {
+      "name": "Quay tới vị trí",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Dừng",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Đọc vị trí",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Về vị trí gốc",
+      "required": false,
+      "found": true,
+      "sure": true
+     }
+    ]
+   },
+   {
+    "file": "air-sensor-brochure.txt",
+    "name": "AeroSense Mini",
+    "score": 4,
+    "level": "unknown",
+    "verdict": "Chưa đủ thông tin",
+    "limit": null,
+    "kind": "sensor",
+    "kind_title": "Cảm biến",
+    "protocol": null,
+    "protocol_title": null,
+    "document_score": 6,
+    "platform_score": 0,
+    "next": [
+     {
+      "title": "Giao thức điều khiển",
+      "ask": "Thiết bị cho phần mềm bên ngoài điều khiển qua giao thức nào (HTTP, MQTT, Modbus, TCP...)?",
+      "gain": 12,
+      "score": 16
+     },
+     {
+      "title": "Danh sách lệnh",
+      "ask": "Xin tài liệu API hoặc giao thức (ICD), hoặc bảng thanh ghi đầy đủ.",
+      "gain": 16,
+      "score": 32
+     },
+     {
+      "title": "Đủ chức năng của loại Cảm biến",
+      "ask": "Lệnh nào dùng để: đọc giá trị đo?",
+      "gain": 16,
+      "score": 48
+     }
+    ],
+    "capabilities": [
+     {
+      "name": "Đọc giá trị đo",
+      "required": true,
+      "found": false,
+      "sure": false
+     },
+     {
+      "name": "Ngưỡng báo động",
+      "required": false,
+      "found": false,
+      "sure": false
+     }
+    ]
+   }
+  ]
+ },
+ "en": {
+  "protocols": [
+   {
+    "id": "http",
+    "title": "HTTP / REST",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "mqtt",
+    "title": "MQTT",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "modbus_tcp",
+    "title": "Modbus TCP",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "modbus_rtu",
+    "title": "Modbus RTU",
+    "support": "partial",
+    "need": "RS-485 to Ethernet or USB adapter"
+   },
+   {
+    "id": "modbus",
+    "title": "Modbus (RTU or TCP unclear)",
+    "support": "partial",
+    "need": null
+   },
+   {
+    "id": "rtsp",
+    "title": "RTSP",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "onvif",
+    "title": "ONVIF",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "websocket",
+    "title": "WebSocket",
+    "support": "ready",
+    "need": null
+   },
+   {
+    "id": "tcp",
+    "title": "proprietary TCP",
+    "support": "partial",
+    "need": null
+   },
+   {
+    "id": "udp",
+    "title": "proprietary UDP",
+    "support": "partial",
+    "need": null
+   },
+   {
+    "id": "serial",
+    "title": "Serial port",
+    "support": "partial",
+    "need": "Serial to USB or Ethernet adapter"
+   },
+   {
+    "id": "mavlink",
+    "title": "MAVLink",
+    "support": "partial",
+    "need": null
+   },
+   {
+    "id": "grpc",
+    "title": "gRPC",
+    "support": "partial",
+    "need": null
+   },
+   {
+    "id": "snmp",
+    "title": "SNMP",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "opcua",
+    "title": "OPC UA",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "bacnet",
+    "title": "BACnet",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "can",
+    "title": "CAN",
+    "support": "none",
+    "need": "CAN to USB or Ethernet adapter"
+   },
+   {
+    "id": "canopen",
+    "title": "CANopen",
+    "support": "none",
+    "need": "CAN to USB or Ethernet adapter"
+   },
+   {
+    "id": "nmea",
+    "title": "NMEA 0183",
+    "support": "partial",
+    "need": "Serial to USB or Ethernet adapter"
+   },
+   {
+    "id": "coap",
+    "title": "CoAP",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "profinet",
+    "title": "PROFINET",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "ethernetip",
+    "title": "EtherNet/IP",
+    "support": "none",
+    "need": null
+   },
+   {
+    "id": "ble",
+    "title": "Bluetooth LE",
+    "support": "none",
+    "need": "Bluetooth gateway near the device"
+   },
+   {
+    "id": "zigbee",
+    "title": "Zigbee",
+    "support": "none",
+    "need": "Zigbee hub"
+   },
+   {
+    "id": "zwave",
+    "title": "Z-Wave",
+    "support": "none",
+    "need": "Z-Wave hub"
+   },
+   {
+    "id": "lorawan",
+    "title": "LoRaWAN",
+    "support": "none",
+    "need": "LoRaWAN gateway and network server"
+   }
+  ],
+  "kinds": [
+   {
+    "id": "drone",
+    "title": "Drone",
+    "moves": true,
+    "capabilities": [
+     "Take off",
+     "Land",
+     "Move",
+     "Emergency stop",
+     "Read the state",
+     "Live picture"
+    ]
+   },
+   {
+    "id": "drone_detector",
+    "title": "Drone detector",
+    "moves": false,
+    "capabilities": [
+     "Receive detected drones",
+     "Drone position",
+     "Device state",
+     "Switch on and off"
+    ]
+   },
+   {
+    "id": "camera",
+    "title": "Camera",
+    "moves": false,
+    "capabilities": [
+     "Live picture",
+     "Take a picture",
+     "Pan and tilt",
+     "Report events"
+    ]
+   },
+   {
+    "id": "pan_tilt",
+    "title": "Pan-tilt unit",
+    "moves": true,
+    "capabilities": [
+     "Move to a position",
+     "Stop",
+     "Read the position",
+     "Return home"
+    ]
+   },
+   {
+    "id": "lock",
+    "title": "Lock / door",
+    "moves": true,
+    "capabilities": [
+     "Unlock",
+     "Lock",
+     "Read the state",
+     "Access log"
+    ]
+   },
+   {
+    "id": "switch",
+    "title": "Switch / relay",
+    "moves": true,
+    "capabilities": [
+     "Switch on and off",
+     "Read the state"
+    ]
+   },
+   {
+    "id": "light",
+    "title": "Light",
+    "moves": false,
+    "capabilities": [
+     "Switch on and off",
+     "Brightness",
+     "Read the state"
+    ]
+   },
+   {
+    "id": "meter",
+    "title": "Meter",
+    "moves": false,
+    "capabilities": [
+     "Read the current value",
+     "Read the total",
+     "Serial number"
+    ]
+   },
+   {
+    "id": "sensor",
+    "title": "Sensor",
+    "moves": false,
+    "capabilities": [
+     "Read the measured value",
+     "Alarm threshold"
+    ]
+   },
+   {
+    "id": "robot",
+    "title": "Robot arm",
+    "moves": true,
+    "capabilities": [
+     "Move",
+     "Stop",
+     "Read the state"
+    ]
+   },
+   {
+    "id": "motor",
+    "title": "Motor / inverter",
+    "moves": true,
+    "capabilities": [
+     "Run",
+     "Stop",
+     "Read the state"
+    ]
+   },
+   {
+    "id": "climate",
+    "title": "Air conditioning / temperature",
+    "moves": false,
+    "capabilities": [
+     "Set the temperature",
+     "Read the temperature",
+     "Switch on and off"
+    ]
+   },
+   {
+    "id": "radar",
+    "title": "Radar / lidar",
+    "moves": false,
+    "capabilities": [
+     "Read targets",
+     "Switch transmission on and off"
+    ]
+   },
+   {
+    "id": "positioning",
+    "title": "Positioning",
+    "moves": false,
+    "capabilities": [
+     "Read the coordinates"
+    ]
+   },
+   {
+    "id": "gateway",
+    "title": "Controller / gateway",
+    "moves": false,
+    "capabilities": [
+     "Read data",
+     "Write commands"
+    ]
+   },
+   {
+    "id": "other",
+    "title": "Other device",
+    "moves": false,
+    "capabilities": []
+   }
+  ],
+  "scenes": [
+   {
+    "title": "Door opens: light on",
+    "note": null,
+    "when": {
+     "kind": "lock",
+     "capability": "Read the state"
+    },
+    "then": {
+     "kind": "light",
+     "capability": "Switch on and off"
+    }
+   },
+   {
+    "title": "Motion: light on",
+    "note": null,
+    "when": {
+     "kind": "camera",
+     "capability": "Report events"
+    },
+    "then": {
+     "kind": "light",
+     "capability": "Switch on and off"
+    }
+   },
+   {
+    "title": "Door opens: take a picture",
+    "note": null,
+    "when": {
+     "kind": "lock",
+     "capability": "Read the state"
+    },
+    "then": {
+     "kind": "camera",
+     "capability": "Take a picture"
+    }
+   },
+   {
+    "title": "Motion: camera follows",
+    "note": null,
+    "when": {
+     "kind": "camera",
+     "capability": "Report events"
+    },
+    "then": {
+     "kind": "pan_tilt",
+     "capability": "Move to a position"
+    }
+   },
+   {
+    "title": "Reading over the limit: operate a switch",
+    "note": null,
+    "when": {
+     "kind": "sensor",
+     "capability": "Read the measured value"
+    },
+    "then": {
+     "kind": "switch",
+     "capability": "Switch on and off"
+    }
+   },
+   {
+    "title": "Set the air conditioning from a sensor",
+    "note": null,
+    "when": {
+     "kind": "sensor",
+     "capability": "Read the measured value"
+    },
+    "then": {
+     "kind": "climate",
+     "capability": "Set the temperature"
+    }
+   },
+   {
+    "title": "Too much power in use: switch the load off",
+    "note": "Không thay cho aptomat bảo vệ",
+    "when": {
+     "kind": "meter",
+     "capability": "Read the current value"
+    },
+    "then": {
+     "kind": "switch",
+     "capability": "Switch on and off"
+    }
+   },
+   {
+    "title": "Drone detected: point the camera at it",
+    "note": null,
+    "when": {
+     "kind": "drone_detector",
+     "capability": "Drone position"
+    },
+    "then": {
+     "kind": "pan_tilt",
+     "capability": "Move to a position"
+    }
+   }
+  ],
+  "samples": [
+   {
+    "file": "gate-lock-openapi.yaml",
+    "name": "Lumen Gate Lock GL-20",
+    "score": 100,
+    "level": "ready",
+    "verdict": "Ready to integrate",
+    "limit": null,
+    "kind": "lock",
+    "kind_title": "Lock / door",
+    "protocol": "http",
+    "protocol_title": "HTTP / REST",
+    "document_score": 100,
+    "platform_score": 100,
+    "next": [],
+    "capabilities": [
+     {
+      "name": "Unlock",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Lock",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Read the state",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Access log",
+      "required": false,
+      "found": true,
+      "sure": true
+     }
+    ]
+   },
+   {
+    "file": "pan-tilt-icd.md",
+    "name": "Orbit PT-90 pan-tilt unit",
+    "score": 84,
+    "level": "possible",
+    "verdict": "Very feasible, part of the driver must be written",
+    "limit": null,
+    "kind": "pan_tilt",
+    "kind_title": "Pan-tilt unit",
+    "protocol": "tcp",
+    "protocol_title": "proprietary TCP",
+    "document_score": 90,
+    "platform_score": 72,
+    "next": [
+     {
+      "title": "The platform supports the protocol",
+      "ask": "A part for this device must be written.",
+      "gain": 9,
+      "score": 93
+     },
+     {
+      "title": "A way to test",
+      "ask": "Can you borrow a sample device, a simulator or a test server?",
+      "gain": 4,
+      "score": 97
+     },
+     {
+      "title": "Safe stop",
+      "ask": "When the connection or power is lost, does the device stop, hold or keep running? Is there an emergency stop?",
+      "gain": 3,
+      "score": 100
+     }
+    ],
+    "capabilities": [
+     {
+      "name": "Move to a position",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Stop",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Read the position",
+      "required": true,
+      "found": true,
+      "sure": true
+     },
+     {
+      "name": "Return home",
+      "required": false,
+      "found": true,
+      "sure": true
+     }
+    ]
+   },
+   {
+    "file": "air-sensor-brochure.txt",
+    "name": "AeroSense Mini",
+    "score": 4,
+    "level": "unknown",
+    "verdict": "Not enough information",
+    "limit": null,
+    "kind": "sensor",
+    "kind_title": "Sensor",
+    "protocol": null,
+    "protocol_title": null,
+    "document_score": 6,
+    "platform_score": 0,
+    "next": [
+     {
+      "title": "Control protocol",
+      "ask": "Which protocol lets other software control the device (HTTP, MQTT, Modbus, TCP...)?",
+      "gain": 12,
+      "score": 16
+     },
+     {
+      "title": "Command list",
+      "ask": "Ask for the API or protocol document (ICD), or the full register map.",
+      "gain": 16,
+      "score": 32
+     },
+     {
+      "title": "Covers the functions of a sensor",
+      "ask": "Which commands do these: read the measured value?",
+      "gain": 16,
+      "score": 48
+     }
+    ],
+    "capabilities": [
+     {
+      "name": "Read the measured value",
+      "required": true,
+      "found": false,
+      "sure": false
+     },
+     {
+      "name": "Alarm threshold",
+      "required": false,
+      "found": false,
+      "sure": false
+     }
+    ]
+   }
+  ]
+ }
+}

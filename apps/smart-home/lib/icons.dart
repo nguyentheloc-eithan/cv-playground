@@ -1,0 +1,55 @@
+import 'package:flutter/widgets.dart';
+
+/// Made by tool/icons.py. Fluent UI System Icons by Microsoft, MIT licence.
+abstract final class Ic {
+  static const add = IconData(0xf10a, fontFamily: 'AppIcons');
+  static const back = IconData(0xf2ab, fontFamily: 'AppIcons');
+  static const bad = IconData(0xf36e, fontFamily: 'AppIcons');
+  static const bell = IconData(0xf115, fontFamily: 'AppIcons');
+  static const bellOn = IconData(0xf115, fontFamily: 'AppIconsOn');
+  static const camera = IconData(0xf84d, fontFamily: 'AppIcons');
+  static const cameraOff = IconData(0xf852, fontFamily: 'AppIcons');
+  static const check = IconData(0xf295, fontFamily: 'AppIcons');
+  static const clock = IconData(0xf2de, fontFamily: 'AppIcons');
+  static const clockOn = IconData(0xf2de, fontFamily: 'AppIconsOn');
+  static const close = IconData(0xf36a, fontFamily: 'AppIcons');
+  static const cool = IconData(0xf89c, fontFamily: 'AppIcons');
+  static const curtain = IconData(0xee5e, fontFamily: 'AppIcons');
+  static const delete = IconData(0xf34d, fontFamily: 'AppIcons');
+  static const document = IconData(0xf379, fontFamily: 'AppIcons');
+  static const dry = IconData(0xe591, fontFamily: 'AppIcons');
+  static const edit = IconData(0xf3de, fontFamily: 'AppIcons');
+  static const fan = IconData(0xf89f, fontFamily: 'AppIcons');
+  static const flash = IconData(0xe619, fontFamily: 'AppIcons');
+  static const gauge = IconData(0xf4c8, fontFamily: 'AppIcons');
+  static const good = IconData(0xf299, fontFamily: 'AppIcons');
+  static const home = IconData(0xf481, fontFamily: 'AppIcons');
+  static const homeOn = IconData(0xf488, fontFamily: 'AppIconsOn');
+  static const info = IconData(0xf4a4, fontFamily: 'AppIcons');
+  static const language = IconData(0xf4f4, fontFamily: 'AppIcons');
+  static const leave = IconData(0xf088, fontFamily: 'AppIcons');
+  static const light = IconData(0xf4d7, fontFamily: 'AppIcons');
+  static const locked = IconData(0xe790, fontFamily: 'AppIcons');
+  static const minus = IconData(0xebd1, fontFamily: 'AppIcons');
+  static const movie = IconData(0xedc3, fontFamily: 'AppIcons');
+  static const next = IconData(0xf2b1, fontFamily: 'AppIcons');
+  static const night = IconData(0xf87e, fontFamily: 'AppIcons');
+  static const offline = IconData(0xee5a, fontFamily: 'AppIcons');
+  static const person = IconData(0xf5be, fontFamily: 'AppIcons');
+  static const personOn = IconData(0xf5c8, fontFamily: 'AppIconsOn');
+  static const plug = IconData(0xe99a, fontFamily: 'AppIcons');
+  static const plus = IconData(0xf10d, fontFamily: 'AppIcons');
+  static const plusOn = IconData(0xf10d, fontFamily: 'AppIconsOn');
+  static const power = IconData(0xf60f, fontFamily: 'AppIcons');
+  static const question = IconData(0xf63e, fontFamily: 'AppIcons');
+  static const router = IconData(0xf679, fontFamily: 'AppIcons');
+  static const search = IconData(0xf690, fontFamily: 'AppIcons');
+  static const settings = IconData(0xf6aa, fontFamily: 'AppIcons');
+  static const sun = IconData(0xf8a2, fontFamily: 'AppIcons');
+  static const temperature = IconData(0xf790, fontFamily: 'AppIcons');
+  static const textSize = IconData(0xf7e7, fontFamily: 'AppIcons');
+  static const theme = IconData(0xf33c, fontFamily: 'AppIcons');
+  static const unlocked = IconData(0xe796, fontFamily: 'AppIcons');
+  static const warning = IconData(0xf86a, fontFamily: 'AppIcons');
+  static const work = IconData(0xf8c1, fontFamily: 'AppIcons');
+}
