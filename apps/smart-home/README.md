@@ -2,7 +2,7 @@
 
 A Flutter app for a smart home: lights, air conditioners, locks, cameras, scenes and rules, our own devices and devices of other makers.
 
-**This is the interface only.** The home, its people and devices are samples, and nothing real is switched yet. The compatibility answers are real: they come from [Device Hub](../device-hub/README.md).
+**This is the interface only.** The devices are samples, and nothing real is switched yet. The compatibility answers are real: they come from [Device Hub](../device-hub/README.md).
 
 ## Run
 ```bash
@@ -22,12 +22,12 @@ flutter test                     # behaviour and layout on four screen sizes, in
 ## What is in it
 | Screen | What it does |
 |---|---|
-| Nhà | Every device by room. The switch on a card turns it on or off; the rest of the card opens it |
-| Device | State, room and connection on top; its controls and timers below. Changes open from the bottom with Cancel and Save |
+| Nhà | Every device in one list. The switch on a card turns it on or off; the rest of the card opens it. Devices can be put in a group and switched together |
+| Device | State, maker and connection on top; its controls and timers below. Changes open from the bottom with Cancel and Save |
 | Hẹn giờ | Timers, and scenes that run with one touch and can be undone |
 | Thêm | Add our own devices; check another maker's device by type and connection; results Device Hub read from documents |
 | Thông báo | What needs attention, then what happened earlier |
-| Tôi | Large text for grandparents, Vietnamese or English, light or dark, people |
+| Tôi | Large text, language, light or dark, and users: add one and give it a permission (admin, control, view only) |
 
 Safety choices: unlocking asks a second time, a warning stays until someone says it is dealt with, a device that does not answer goes back to its old state on the screen, and no scene stops the pond pump. Cameras have no picture yet.
 

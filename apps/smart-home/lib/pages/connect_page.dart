@@ -85,8 +85,8 @@ class _ScanPageState extends State<ScanPage> {
   bool _done = false;
 
   static const _nearby = [
-    Device(id: 'new-switch', name: Tx('Công tắc 3 nút', '3-gang switch'), kind: Kind.relay, room: 'living', watts: 60),
-    Device(id: 'new-light', name: Tx('Đèn cầu thang', 'Stair light'), kind: Kind.light, room: 'kids', watts: 12),
+    Device(id: 'new-switch', name: Tx('Công tắc 3 nút', '3-gang switch'), kind: Kind.relay, watts: 60),
+    Device(id: 'new-light', name: Tx('Đèn cầu thang', 'Stair light'), kind: Kind.light, watts: 12),
   ];
 
   @override
@@ -99,10 +99,10 @@ class _ScanPageState extends State<ScanPage> {
 
   Future<void> _add(Device d) async {
     final home = Home.of(context);
-    final r = await askPlace(context, title: t('Thêm vào nhà', 'Add to the home'), name: '${d.name}', room: d.room);
-    if (r == null || !mounted) return;
-    home.addDevice(d.copyWith(name: r.name == '${d.name}' ? null : Tx.same(r.name), room: r.room));
-    say(context, t('Đã thêm ${r.name}', '${r.name} was added'));
+    final name = await askName(context, title: t('Thêm thiết bị', 'Add the device'), name: '${d.name}');
+    if (name == null || !mounted) return;
+    home.addDevice(name == '${d.name}' ? d : d.copyWith(name: Tx.same(name)));
+    say(context, t('Đã thêm $name', '$name was added'));
     Navigator.pop(context, true);
   }
 
@@ -195,7 +195,7 @@ class _CheckPageState extends State<CheckPage> {
           Panel(color: soft, child: Line(icon: icon, tint: color, title: title, detail: [why, if (r.need != null) t('Cần thêm: ${r.need}.', 'Also needed: ${r.need}.')].join(' '))),
           if (r.pairs.isNotEmpty && r.fit != Fit.unknown) ...[
             Heading(r.fit == Fit.none ? t('Nếu kết nối được, sẽ làm được', 'Once connected, it could') : t('Kết hợp với nhà mình', 'Together with this home')),
-            for (final p in r.pairs) Panel(child: Line(icon: iconOf(p.partner), title: p.title, detail: t('Cùng ${p.partner.name}, ${'${home.room(p.partner.room).name}'.toLowerCase()}', 'With ${p.partner.name}, ${'${home.room(p.partner.room).name}'.toLowerCase()}'))),
+            for (final p in r.pairs) Panel(child: Line(icon: iconOf(p.partner), title: p.title, detail: t('Cùng ${p.partner.name}', 'With ${p.partner.name}'))),
           ],
           Text(
             [

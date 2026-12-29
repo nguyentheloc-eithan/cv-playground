@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../icons.dart';
-import '../model/store.dart';
 import '../text.dart';
 import '../theme.dart';
 import 'parts.dart';
@@ -89,20 +88,19 @@ Future<T?> choose<T>(BuildContext context, {required String title, required T se
   );
 }
 
-/// Name and room of a device, for a new one and for changing it later.
-Future<({String name, String room})?> askPlace(BuildContext context, {required String title, required String name, required String room}) =>
-    sheet(context, (_) => _PlaceSheet(title, name, room));
-
-class _PlaceSheet extends StatefulWidget {
-  const _PlaceSheet(this.title, this.name, this.room);
-  final String title, name, room;
+/// A name, and under it whatever else belongs to the thing being made.
+class NameSheet extends StatefulWidget {
+  const NameSheet({required this.title, required this.onSave, this.name = '', this.canSave = true, this.children = const [], super.key});
+  final String title, name;
+  final bool canSave;
+  final List<Widget> children;
+  final ValueChanged<String> onSave;
   @override
-  State<_PlaceSheet> createState() => _PlaceSheetState();
+  State<NameSheet> createState() => _NameSheetState();
 }
 
-class _PlaceSheetState extends State<_PlaceSheet> {
+class _NameSheetState extends State<NameSheet> {
   late final _name = TextEditingController(text: widget.name);
-  late String _room = widget.room;
 
   @override
   void dispose() {
@@ -111,20 +109,32 @@ class _PlaceSheetState extends State<_PlaceSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final rooms = Home.of(context).rooms;
-    return SheetFrame(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _name,
+    builder: (context, _) => SheetFrame(
       title: widget.title,
-      onSave: () {
-        final name = _name.text.trim();
-        Navigator.pop(context, (name: name.isEmpty ? widget.name : name, room: _room));
-      },
+      onSave: _name.text.trim().isEmpty || !widget.canSave ? null : () => widget.onSave(_name.text.trim()),
       children: [
         Text(t('Tên', 'Name'), style: context.type.bodyMedium!.copyWith(color: context.c.ink3)),
         TextField(controller: _name, maxLength: 40, decoration: const InputDecoration(counterText: '')),
-        Text(t('Phòng', 'Room'), style: context.type.bodyMedium!.copyWith(color: context.c.ink3)),
-        Choices(values: [for (final r in rooms) r.id], selected: _room, label: (id) => '${rooms.firstWhere((r) => r.id == id).name}', onChanged: (v) => setState(() => _room = v)),
+        ...widget.children,
       ],
-    );
-  }
+    ),
+  );
 }
+
+Future<String?> askName(BuildContext context, {required String title, required String name}) =>
+    sheet(context, (context) => NameSheet(title: title, name: name, onSave: (v) => Navigator.pop(context, v)));
+
+/// Asks before something is removed.
+Future<bool> confirmDelete(BuildContext context, {required String title, required String detail}) async =>
+    await sheet<bool>(
+      context,
+      (context) => SheetFrame(
+        title: title,
+        save: t('Xóa', 'Delete'),
+        onSave: () => Navigator.pop(context, true),
+        children: [Text(detail, style: context.type.bodyLarge)],
+      ),
+    ) ??
+    false;

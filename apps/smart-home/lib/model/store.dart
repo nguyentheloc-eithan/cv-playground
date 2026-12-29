@@ -38,8 +38,8 @@ class HomeStore extends ChangeNotifier {
   final SharedPreferences? prefs;
   final Duration stepPause;
 
-  final rooms = DemoHome.rooms;
-  final members = DemoHome.members;
+  List<Group> groups = [...DemoHome.groups];
+  List<User> users = [...DemoHome.users];
   final scenes = [...DemoHome.scenes];
   late Map<String, Device> _devices;
   late List<HomeEvent> events;
@@ -55,8 +55,9 @@ class HomeStore extends ChangeNotifier {
 
   List<Device> get devices => [..._devices.values];
   Device? device(String id) => _devices[id];
-  Room room(String id) => rooms.firstWhere((r) => r.id == id);
-  List<Device> inRoom(String id) => [for (final d in _devices.values) if (d.room == id) d];
+  Group? group(String id) => groups.where((g) => g.id == id).firstOrNull;
+  List<Device> inGroup(Group g) => [for (final d in _devices.values) if (g.devices.contains(d.id)) d];
+  bool groupOn(Group g) => inGroup(g).any((d) => d.on && d.online && d.canSwitch);
   List<Device> get cameras => [for (final d in _devices.values) if (d.kind == Kind.camera) d];
   bool busy(String id) => (_busy[id] ?? 0) > 0;
   List<HomeEvent> get open => [for (final e in events) if (!e.done && e.level != Level.info) e];
@@ -119,8 +120,34 @@ class HomeStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void edit(Device d, {String? name, String? room}) {
-    _devices[d.id] = d.copyWith(name: name == null || name == '${d.name}' ? null : Tx.same(name), room: room);
+  void rename(Device d, String name) {
+    if (name != '${d.name}') addDevice(d.copyWith(name: Tx.same(name)));
+  }
+
+  Future<void> switchGroup(Group g, bool on) => run([for (final d in inGroup(g)) if (d.canSwitch) Act(d.id, on: on)]);
+
+  /// Adds the group, or replaces the one with the same id.
+  void saveGroup(Group group) {
+    final known = groups.any((g) => g.id == group.id);
+    groups = known ? [for (final g in groups) g.id == group.id ? group : g] : [...groups, group];
+    notifyListeners();
+  }
+
+  void removeGroup(Group group) {
+    groups = [for (final g in groups) if (g.id != group.id) g];
+    notifyListeners();
+  }
+
+  /// Adds the user, or replaces the one with the same id.
+  void saveUser(User user) {
+    final known = users.any((u) => u.id == user.id);
+    users = known ? [for (final u in users) u.id == user.id ? user : u] : [...users, user];
+    notifyListeners();
+  }
+
+  void removeUser(User user) {
+    if (user.owner) return;
+    users = [for (final u in users) if (u.id != user.id) u];
     notifyListeners();
   }
 

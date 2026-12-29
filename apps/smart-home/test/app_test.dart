@@ -24,16 +24,16 @@ void main() {
   group('home', () {
     test('a device that does not answer goes back to its old state and says so', () async {
       final home = store(link: BrokenLink());
-      expect(await home.toggle(home.device('living-light')!), isFalse);
-      expect(home.device('living-light')!.on, isTrue);
+      expect(await home.toggle(home.device('light-ceiling')!), isFalse);
+      expect(home.device('light-ceiling')!.on, isTrue);
       expect(home.problem.value, contains('không trả lời'));
     });
 
     test('an offline device is never shown as changed', () async {
       final home = store();
-      final gas = home.device('kitchen-gas')!;
+      final gas = home.device('gas')!;
       expect(await home.change(gas.copyWith(on: true)), isFalse);
-      expect(home.device('kitchen-gas')!.on, isFalse);
+      expect(home.device('gas')!.on, isFalse);
     });
 
     test('leaving locks the door, turns lights off and never stops the pond pump', () async {
@@ -41,7 +41,7 @@ void main() {
       await home.toggle(home.device('front-door')!);
       await home.run(home.scenes.firstWhere((s) => s.id == 'away').acts);
       expect(home.device('front-door')!.on, isFalse);
-      expect(home.device('living-light')!.on, isFalse);
+      expect(home.device('light-ceiling')!.on, isFalse);
       expect(home.device('pond-pump')!.on, isTrue);
     });
 
@@ -49,16 +49,16 @@ void main() {
       final home = store();
       final before = home.runScene(home.scenes.firstWhere((s) => s.id == 'sleep'));
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(home.device('kitchen-light')!.on, isFalse);
+      expect(home.device('light-kitchen')!.on, isFalse);
       home.restore(before);
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(home.device('kitchen-light')!.on, isTrue);
-      expect(home.device('living-light')!.level, .8);
+      expect(home.device('light-kitchen')!.on, isTrue);
+      expect(home.device('light-ceiling')!.level, .8);
     });
 
     test('scenes, events and rules only name devices that exist', () {
       final home = store();
-      for (final id in [...home.scenes.expand((s) => s.acts).map((a) => a.device), ...home.rules.map((r) => r.act?.device ?? r.trigger.device).nonNulls, ...home.events.map((e) => e.device!), ...home.sightings.keys]) {
+      for (final id in [...home.scenes.expand((s) => s.acts).map((a) => a.device), ...home.groups.expand((g) => g.devices), ...home.rules.map((r) => r.act?.device ?? r.trigger.device).nonNulls, ...home.events.map((e) => e.device!), ...home.sightings.keys]) {
         expect(home.device(id), isNotNull, reason: id);
       }
     });
@@ -120,36 +120,69 @@ void main() {
 
     testWidgets('the switch on a card turns the device off without opening it', (tester) async {
       final home = await start(tester);
-      await tap(tester, find.descendant(of: tile(home, 'living-light'), matching: find.byType(Switch)));
-      expect(home.device('living-light')!.on, isFalse);
+      await tap(tester, find.descendant(of: tile(home, 'light-ceiling'), matching: find.byType(Switch)));
+      expect(home.device('light-ceiling')!.on, isFalse);
       expect(find.byType(DevicePage), findsNothing);
     });
 
-    testWidgets('a room shows only its own devices', (tester) async {
+    testWidgets('a group is made, switched as one, and deleted without its devices', (tester) async {
+      final home = await start(tester), devices = home.devices.length;
+      await tap(tester, find.text('Tạo nhóm'));
+      await tester.enterText(find.byType(TextField), 'Buổi tối');
+      await tester.pump(const Duration(seconds: 1));
+      for (final name in ['Đèn trần', 'Điều hòa']) {
+        await tap(tester, find.descendant(of: find.byType(SheetFrame), matching: find.text(name)));
+      }
+      await tap(tester, find.text('Lưu'));
+      expect(home.groups.last.devices, {'light-ceiling', 'ac'});
+      await tap(tester, find.text('Buổi tối'));
+      await tap(tester, find.descendant(of: find.widgetWithText(Panel, 'Bật tắt cả nhóm'), matching: find.byType(Switch)));
+      expect([home.device('light-ceiling')!.on, home.device('ac')!.on, home.device('light-kitchen')!.on], [false, false, true]);
+      await tap(tester, find.byTooltip('Xóa nhóm'));
+      await tap(tester, find.text('Xóa'));
+      expect(home.groups.length, 1);
+      expect(home.devices.length, devices);
+      expect(find.byType(HomePage), findsOneWidget);
+    });
+
+    testWidgets('a user is added with a permission, changed and removed', (tester) async {
       final home = await start(tester);
-      await tap(tester, find.widgetWithText(ChoiceButton, 'Bếp'));
-      expect(tile(home, 'kitchen-light'), findsOneWidget);
-      expect(tile(home, 'living-light'), findsNothing);
+      await tap(tester, find.text('Tôi'));
+      await tap(tester, find.text('Thêm người dùng'));
+      await tap(tester, find.text('Lưu'));
+      expect(home.users.length, 1, reason: 'a name is needed');
+      await tester.enterText(find.byType(TextField), 'Lan');
+      await tap(tester, find.text('Chỉ xem'));
+      await tap(tester, find.text('Lưu'));
+      expect(home.users.last.role, Role.view);
+      await tap(tester, find.text('Lan'));
+      await tap(tester, find.text('Quản trị'));
+      await tap(tester, find.text('Lưu'));
+      expect(home.users.last.role, Role.admin);
+      await tap(tester, find.text('Lan'));
+      await tap(tester, find.text('Xóa người dùng'));
+      await tap(tester, find.text('Xóa'));
+      expect(home.users.single.owner, isTrue);
     });
 
     testWidgets('the temperature changes on Save and not on Cancel', (tester) async {
       final home = await start(tester);
-      await tap(tester, tile(home, 'living-ac'));
+      await tap(tester, tile(home, 'ac'));
       for (final (button, target) in [('Hủy', 26), ('Lưu', 27)]) {
         await tap(tester, find.text('Nhiệt độ').last);
         await tap(tester, find.byTooltip('Tăng'));
         await tap(tester, find.text(button));
-        expect(home.device('living-ac')!.target, target);
+        expect(home.device('ac')!.target, target);
       }
     });
 
     testWidgets('the mode is chosen from a list', (tester) async {
       final home = await start(tester);
-      await tap(tester, tile(home, 'living-ac'));
+      await tap(tester, tile(home, 'ac'));
       await tap(tester, find.text('Chế độ'));
       await tap(tester, find.text('Hút ẩm'));
       await tap(tester, find.text('Lưu'));
-      expect(home.device('living-ac')!.mode, CoolMode.dry);
+      expect(home.device('ac')!.mode, CoolMode.dry);
     });
 
     testWidgets('a warning stays until it is dealt with', (tester) async {
@@ -180,16 +213,15 @@ void main() {
       expect(home.rules.length, before);
     });
 
-    testWidgets('find a device and add it to a room', (tester) async {
+    testWidgets('find a device and add it', (tester) async {
       final home = await start(tester);
       await tap(tester, find.text('Thêm'));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tap(tester, find.text('Thiết bị của mình'));
       await tester.pump(const Duration(seconds: 2));
       await tap(tester, find.text('Công tắc 3 nút'));
-      await tap(tester, find.widgetWithText(ChoiceButton, 'Bếp'));
       await tap(tester, find.text('Lưu'));
-      expect(home.device('new-switch')!.room, 'kitchen');
+      expect(home.device('new-switch'), isNotNull);
       expect(find.byType(HomePage), findsOneWidget);
     });
 

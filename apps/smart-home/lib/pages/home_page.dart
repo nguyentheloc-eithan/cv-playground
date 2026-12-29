@@ -6,50 +6,140 @@ import '../model/store.dart';
 import '../text.dart';
 import '../theme.dart';
 import '../widgets/parts.dart';
+import '../widgets/sheets.dart';
 import 'device_page.dart';
 
-class HomePage extends StatefulWidget {
+class HomePage extends StatelessWidget {
   const HomePage({required this.openAlerts, super.key});
   final VoidCallback openAlerts;
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  String? _room;
 
   @override
   Widget build(BuildContext context) {
     final home = Home.of(context), warnings = home.open;
-    final rooms = [for (final r in home.rooms) if (home.inRoom(r.id).isNotEmpty) r];
     return PageBody(
       title: 'Nhà Mình',
       children: [
         if (warnings.isNotEmpty)
           Panel(
             color: context.c.warnSoft,
-            onTap: widget.openAlerts,
+            onTap: openAlerts,
             child: Line(icon: Ic.warning, tint: context.c.warn, title: '${warnings.first.title}', trailing: const Arrow()),
           ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          child: Row(
-            spacing: Gap.s,
-            children: [
-              ChoiceButton(label: t('Tất cả', 'All'), selected: _room == null, onTap: () => setState(() => _room = null)),
-              for (final r in rooms) ChoiceButton(label: '${r.name}', selected: _room == r.id, onTap: () => setState(() => _room = r.id)),
-            ],
+        _Title(t('Nhóm', 'Groups'), action: t('Tạo nhóm', 'New group'), onAction: () => editGroup(context, home)),
+        for (final g in home.groups)
+          Panel(
+            onTap: () => open(context, GroupPage(g.id)),
+            child: Line(
+              title: '${g.name}',
+              detail: t('${home.inGroup(g).length} thiết bị', '${home.inGroup(g).length} devices'),
+              trailing: _GroupSwitch(g),
+            ),
           ),
-        ),
-        for (final r in rooms)
-          if (_room == null || _room == r.id) ...[
-            if (_room == null) Heading('${r.name}'),
-            Tiles(children: [for (final d in home.inRoom(r.id)) DeviceTile(d)]),
-          ],
+        _Title(t('Thiết bị', 'Devices')),
+        Tiles(children: [for (final d in home.devices) DeviceTile(d)]),
       ],
     );
   }
+}
+
+class _Title extends StatelessWidget {
+  const _Title(this.text, {this.action, this.onAction});
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 48),
+    child: Row(
+      children: [
+        Expanded(child: Text(text, style: context.type.titleMedium)),
+        if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
+      ],
+    ),
+  );
+}
+
+class _GroupSwitch extends StatelessWidget {
+  const _GroupSwitch(this.group);
+  final Group group;
+  @override
+  Widget build(BuildContext context) {
+    final home = Home.of(context);
+    return Semantics(
+      label: '${group.name}',
+      child: Switch(value: home.groupOn(group), onChanged: home.inGroup(group).any((d) => d.canSwitch) ? (on) => home.switchGroup(group, on) : null),
+    );
+  }
+}
+
+class GroupPage extends StatelessWidget {
+  const GroupPage(this.id, {super.key});
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final home = Home.of(context), g = home.group(id);
+    if (g == null) return const Scaffold();
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(tooltip: t('Quay lại', 'Back'), icon: const Icon(Ic.back), onPressed: () => Navigator.pop(context)),
+        titleSpacing: 0,
+        title: Text('${g.name}'),
+        actions: [
+          IconButton(
+            tooltip: t('Xóa nhóm', 'Delete group'),
+            icon: const Icon(Ic.delete),
+            onPressed: () async {
+              final yes = await confirmDelete(context, title: t('Xóa nhóm này?', 'Delete this group?'), detail: t('Các thiết bị trong nhóm vẫn còn.', 'Its devices stay.'));
+              if (!yes || !context.mounted) return;
+              Navigator.pop(context);
+              home.removeGroup(g);
+            },
+          ),
+          IconButton(tooltip: t('Sửa nhóm', 'Edit group'), icon: const Icon(Ic.settings), onPressed: () => editGroup(context, home, group: g)),
+          const SizedBox(width: Gap.s),
+        ],
+      ),
+      body: PageBody(
+        children: [
+          Panel(child: Line(title: t('Bật tắt cả nhóm', 'Whole group'), trailing: _GroupSwitch(g))),
+          Tiles(children: [for (final d in home.inGroup(g)) DeviceTile(d)]),
+        ],
+      ),
+    );
+  }
+}
+
+/// Makes a group, or changes [group].
+Future<void> editGroup(BuildContext context, HomeStore home, {Group? group}) {
+  final chosen = {...?group?.devices};
+  return sheet<void>(
+    context,
+    (_) => StatefulBuilder(
+      builder: (context, setState) => NameSheet(
+        title: group == null ? t('Tạo nhóm', 'New group') : t('Sửa nhóm', 'Edit group'),
+        name: '${group?.name ?? ''}',
+        canSave: chosen.isNotEmpty,
+        onSave: (name) {
+          home.saveGroup(Group(group?.id ?? 'g${home.now().microsecondsSinceEpoch}', name == '${group?.name}' ? group!.name : Tx.same(name), chosen));
+          Navigator.pop(context);
+        },
+        children: [
+          Text(t('Chọn thiết bị', 'Choose devices'), style: context.type.bodyMedium!.copyWith(color: context.c.ink3)),
+          for (final d in home.devices)
+            Semantics(
+              selected: chosen.contains(d.id),
+              child: Panel(
+                outlined: true,
+                chosen: chosen.contains(d.id),
+                onTap: () => setState(() => chosen.contains(d.id) ? chosen.remove(d.id) : chosen.add(d.id)),
+                child: Line(icon: iconOf(d), title: '${d.name}', trailing: chosen.contains(d.id) ? Icon(Ic.check, color: context.c.brand) : null),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The switch turns it on or off; anywhere else opens the device.

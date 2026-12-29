@@ -19,10 +19,12 @@ enum Kind {
 
 enum CoolMode { cool, dry, fan }
 
-class Room {
-  const Room(this.id, this.name);
+/// Devices a person put together, switched as one.
+class Group {
+  const Group(this.id, this.name, this.devices);
   final String id;
   final Tx name;
+  final Set<String> devices;
 }
 
 class Device {
@@ -30,7 +32,6 @@ class Device {
     required this.id,
     required this.name,
     required this.kind,
-    required this.room,
     this.maker,
     this.link = 'Wi-Fi',
     this.on = false,
@@ -49,7 +50,6 @@ class Device {
   final String id;
   final Tx name;
   final Kind kind;
-  final String room;
 
   /// The brand of a device from another maker; null for our own devices.
   final String? maker;
@@ -80,11 +80,10 @@ class Device {
 
   bool get canSwitch => const {Kind.light, Kind.relay, Kind.plug, Kind.climate, Kind.curtain}.contains(kind);
 
-  Device copyWith({Tx? name, String? room, bool? on, double? level, double? warmth, int? target, CoolMode? mode}) => Device(
+  Device copyWith({Tx? name, bool? on, double? level, double? warmth, int? target, CoolMode? mode}) => Device(
     id: id,
     name: name ?? this.name,
     kind: kind,
-    room: room ?? this.room,
     maker: maker,
     link: link,
     on: on ?? this.on,
@@ -162,8 +161,21 @@ class Sighting {
   final Seen what;
 }
 
-class Member {
-  const Member(this.name, this.role, {this.home = false});
-  final Tx name, role;
-  final bool home;
+enum Role {
+  admin(Tx('Quản trị', 'Admin'), Tx('Điều khiển, thêm thiết bị và người dùng', 'Control, add devices and users')),
+  control(Tx('Điều khiển', 'Control'), Tx('Bật tắt và chỉnh thiết bị', 'Switch and adjust devices')),
+  view(Tx('Chỉ xem', 'View only'), Tx('Xem trạng thái, không điều khiển', 'See the state, no control'));
+
+  const Role(this.title, this.detail);
+  final Tx title, detail;
+}
+
+class User {
+  const User({required this.id, required this.name, required this.role, this.owner = false});
+  final String id;
+  final Tx name;
+  final Role role;
+
+  /// The owner is always an admin and cannot be removed.
+  final bool owner;
 }

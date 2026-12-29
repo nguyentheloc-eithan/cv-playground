@@ -17,20 +17,19 @@ class DevicePage extends StatelessWidget {
   final String id;
 
   Future<void> _edit(BuildContext context, HomeStore home, Device d) async {
-    final r = await askPlace(context, title: t('Sửa thiết bị', 'Edit device'), name: '${d.name}', room: d.room);
-    if (r != null) home.edit(d, name: r.name, room: r.room);
+    final name = await askName(context, title: t('Đổi tên', 'Rename'), name: '${d.name}');
+    if (name != null) home.rename(d, name);
   }
 
   @override
   Widget build(BuildContext context) {
     final home = Home.of(context), d = home.device(id)!, c = context.c;
-    final heat = home.inRoom(d.room).where((s) => s.unit == '°C' && s.id != d.id).firstOrNull;
     final active = d.online && d.on && d.kind != Kind.lock;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(tooltip: t('Quay lại', 'Back'), icon: const Icon(Ic.back), onPressed: () => Navigator.pop(context)),
         actions: [
-          IconButton(tooltip: t('Sửa thiết bị', 'Edit device'), icon: const Icon(Ic.settings), onPressed: () => _edit(context, home, d)),
+          IconButton(tooltip: t('Đổi tên', 'Rename'), icon: const Icon(Ic.edit), onPressed: () => _edit(context, home, d)),
           const SizedBox(width: Gap.s),
         ],
       ),
@@ -56,8 +55,8 @@ class DevicePage extends StatelessWidget {
                   Pill(stateOf(d), color: d.online ? null : c.warn, background: d.online ? null : c.warnSoft),
                   const SizedBox(height: Gap.xl),
                   _Facts([
-                    (t('Phòng', 'Room'), '${home.room(d.room).name}'),
-                    if (heat != null) (t('Nhiệt độ', 'Temperature'), '${number(heat.value!)}°') else (t('Loại', 'Type'), '${d.kind.title}'),
+                    (t('Loại', 'Type'), '${d.kind.title}'),
+                    (t('Hãng', 'Maker'), d.maker ?? 'Nhà Mình'),
                     (t('Kết nối', 'Connection'), d.link),
                   ]),
                 ],
@@ -365,7 +364,7 @@ class _LevelState extends State<_Level> {
 }
 
 (IconData, String, String) modeLook(CoolMode m) => switch (m) {
-  CoolMode.cool => (Ic.cool, t('Làm lạnh', 'Cool'), t('Làm mát phòng đến nhiệt độ đã đặt', 'Cools the room to the set temperature')),
+  CoolMode.cool => (Ic.cool, t('Làm lạnh', 'Cool'), t('Làm mát đến nhiệt độ đã đặt', 'Cools the room to the set temperature')),
   CoolMode.dry => (Ic.dry, t('Hút ẩm', 'Dry'), t('Giảm độ ẩm, hợp ngày nồm', 'Takes moisture out of the air')),
   CoolMode.fan => (Ic.fan, t('Chỉ quạt', 'Fan only'), t('Thổi gió, không làm lạnh', 'Moves air without cooling')),
 };

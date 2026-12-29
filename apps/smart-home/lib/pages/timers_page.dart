@@ -86,14 +86,13 @@ class _TimerSheet extends StatefulWidget {
 }
 
 class _TimerSheetState extends State<_TimerSheet> {
-  late String _device = widget.device ?? 'living-light';
+  late String _device = widget.device ?? 'light-ceiling';
   bool _on = true;
   DateTime _time = DateTime(2000, 1, 1, 18);
 
   @override
   Widget build(BuildContext context) {
     final home = Home.of(context);
-    String name(Device d) => '${d.name}, ${'${home.room(d.room).name}'.toLowerCase()}';
     return SheetFrame(
       title: t('Thêm hẹn giờ', 'Add a timer'),
       onSave: () => Navigator.pop(
@@ -110,13 +109,13 @@ class _TimerSheetState extends State<_TimerSheet> {
         ),
         SettingTile(
           label: t('Thiết bị', 'Device'),
-          value: name(home.device(_device)!),
+          value: '${home.device(_device)!.name}',
           onTap: () async {
             final wanted = await choose<String>(
               context,
               title: t('Chọn thiết bị', 'Choose a device'),
               selected: _device,
-              options: [for (final d in home.devices) if (d.canSwitch) Option(d.id, '${d.name}', detail: '${home.room(d.room).name}', icon: iconOf(d))],
+              options: [for (final d in home.devices) if (d.canSwitch) Option(d.id, '${d.name}', icon: iconOf(d))],
             );
             if (wanted != null) setState(() => _device = wanted);
           },
