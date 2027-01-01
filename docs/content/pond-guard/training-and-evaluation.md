@@ -37,19 +37,26 @@ Fine-tuning on pond classes replaces the 80 COCO classes. List every class still
 
 **22 December 2026, experiment A: fall rule on UR Fall Detection, camera 0.** Pretrained `yolo26s-pose`, no training.
 [The dataset](https://fenix.ur.edu.pl/~mkepski/ds/uf.html) has 30 staged falls and 40 daily activities, indoors.
-Odd-numbered clips were used to change the rule, even-numbered clips to score it once.
+Odd-numbered clips were used to change the rule, even-numbered clips to score it. The same few actors appear in both halves.
 Three even clips (fall-10, fall-20, adl-10) had been looked at before the rule changed, so they are left out of the score.
 
 | Version | Falls caught, odd | False alarms, odd | Falls caught, even | False alarms, even |
 |---|---|---|---|---|
 | First rule: torso flat for 3 s | 12 of 15 | 4 of 20 | not scored | not scored |
-| Hips must drop at least 0.2 body heights within 1 s; one look at the fallen person is enough | 15 of 15 | 2 of 20 | **12 of 13** | **3 of 19** |
+| Hips must drop at least 0.2 body heights within 1 s; one look at the fallen person is enough | 15 of 15 | 2 of 20 | 12 of 13 | 3 of 19 |
+| Same rule, repeated 1 January 2027 on the 320 × 240 preview videos | 11 to 14 of 15 | 2 of 20 | **11 to 13 of 13** | **1 to 4 of 19** |
+| Same rule, repeated 1 January 2027 on the 640 × 480 original frames | 9 to 10 of 15 | 2 of 20 | **8 to 10 of 13** | **3 to 5 of 19** |
 
-- With the 1 s wait used by the pond, the same clips give 12 of 13 and 3 of 19 again, and one more false alarm (3 of 20)
-  on the odd clips.
+**The first run does not stand on its own.** No script, log or note of the picture size was kept, and its exact numbers were not
+reached again. In the repeat, 7 pictures per second were taken, starting at video frame 0, 1, 2 or 3; the ranges are those four runs.
+Starting one frame later changes up to three clips. On the original frames the pose model loses the person in the last second more
+often (found in 52% of frames, against 71% on the preview videos). Use 8 to 13 of 13 as the current result, and never 12 of 13 alone.
+
+- With the 1 s wait used by the pond, the first run gave 12 of 13 and 3 of 19 again. In the repeat falls barely change and the odd
+  clips give 3 to 4 false alarms of 20.
 - The misses of the first rule came from the pose model losing people once they lay on the floor.
 - Clips end soon after the fall, so the last picture was held for 4 s to let the 3 s wait finish.
-- 12 of 13 supports only "at least 68%" with 95% confidence. The set is indoors, at eye level, with few actors. It says
+- 12 of 13 supports only "at least 68%" with 95% confidence, and 8 of 13 only "at least 35%". The set is indoors, at eye level, with few actors. It says
   nothing yet about a raised camera over a pond, night, or falls away from the camera.
 
 **23 December 2026, finding the water.** Pretrained `yolo26m-sem-ade20k`, no training.

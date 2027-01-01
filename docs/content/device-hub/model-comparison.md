@@ -14,7 +14,8 @@ Which reader should turn a device document into a list of facts? The rule was se
 
 23 documents of 22 devices (one is a scanned copy of another): meters, drones, robots, cameras, lights, relays, motors, sensors, gateways. The answers were written by hand,
 except long tables, which were copied by a separate small script and then checked. "Found" is the share of those answers the reader gave.
-"Wrong" are items it gave that are not in the answers. "Invented" means the value is nowhere in the document.
+"Wrong" are items it gave that are not in the answers. "Invented" means the value is nowhere in the document. This is a weak test for short numbers: a random two-digit number is somewhere in the
+document 60% of the time, a three-digit number 13%. A real number attached to the wrong thing counts as "wrong", not "invented".
 
 The documents came in three rounds, and **a round counts as unseen only the first time**. After that its faults were used to improve the reader.
 
@@ -22,9 +23,12 @@ The documents came in three rounds, and **a round counts as unseen only the firs
 
 | Round | Documents | Found | Wrong | Invented |
 |---|---|---|---|---|
-| Second | 5 | 125 of 418, **30%** | 25 | 0 |
+| Second | 5 | 125 of 342, **37%** | 25 | 0 |
 | Third | 9 | 288 of 433, **67%** | 42 | 0 |
 | Third, without the OpenAPI file | 8 | 190 of 335, **57%** | 41 | 0 |
+
+The second row was published as 125 of 418 (30%) until 1 January 2027. The saved log says 125 of 342. The answer key grew to 418 facts
+later, and the reader of that day was not kept, so it cannot be scored again on the longer key.
 
 The OpenAPI file is separate because it is made for machines and always reads perfectly.
 
@@ -43,7 +47,8 @@ these same documents, so 22 of 23 shows that known faults are fixed, not how a n
 
 ## Local models
 
-Models ran in llama.cpp (build b13710) and had to answer in a fixed JSON form.
+Models ran in llama.cpp (build b13710) and had to answer in a fixed JSON form. **No log of these runs was kept and the model file is no
+longer on the computer, so this table could not be checked on 1 January 2027.** Treat it as unproven until it is measured again.
 
 | Way of using a model | Tested on | Result |
 |---|---|---|
@@ -53,7 +58,7 @@ Models ran in llama.cpp (build b13710) and had to answer in a fixed JSON form.
 | Gemma 4 12B names the columns | Not finished | Not measured. It needs 7 GB and pushed this computer into heavy swapping while other programs ran |
 | Qwen3.8-27B | Not run | Needs about 17 GB, too much next to other programs on 24 GB |
 
-The jump from 30% to 92% comes from a few long register tables whose headings the rules did not know.
+The jump to 92% comes from a few long register tables whose headings the rules did not know.
 
 ## Tables in PDF files and scans
 
@@ -62,7 +67,7 @@ table are lost. Docling and MinerU are the candidates to fix that. **Not compare
 
 ## Decision
 
-- **Rules first.** They are fast (all 23 documents in about 16 seconds), always give the same answer, and invented nothing.
+- **Rules first.** They are fast (all 23 documents in about 16 seconds), always give the same answer, and reported no value that is missing from its document.
 - **Qwen3.5-9B is optional**, only to name the columns of tables the rules cannot read. Code copies the values, so the model cannot make one up.
 - **No model that reads whole documents.**
 

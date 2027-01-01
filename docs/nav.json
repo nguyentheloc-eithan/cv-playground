@@ -104,6 +104,7 @@
       "summary": "Repository layout, conventions, ownership, services and ports.",
       "groups": [ { "pages": {
         "Repository overview": "../README.md",
+        "Evidence audit": "content/evaluation/evidence-audit.md",
         "Conventions": "CONVENTIONS.md",
         "Ownership": "OWNERSHIP.md",
         "Cores overview": "../cores/README.md" } } ]
